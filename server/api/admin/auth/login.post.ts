@@ -6,6 +6,7 @@ type AdminUserWithPermissions = Prisma.AdminUserGetPayload<{ include: { permissi
 interface LoginBody {
   email?: unknown
   password?: unknown
+  remember?: unknown
 }
 
 export default defineEventHandler(async (event) => {
@@ -46,7 +47,7 @@ export default defineEventHandler(async (event) => {
       ? [...ALL_PERMISSIONS]
       : authenticatedUser.permissions.map(p => p.permission),
   }
-  await createSession(event, sessionUser)
+  await createSession(event, sessionUser, body.remember === true)
 
   return { user: sessionUser }
 })
