@@ -653,12 +653,12 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Name (EN) *</span>
-            <input v-model="form.nameEn" type="text" required placeholder="e.g. Arduino Uno R3" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الاسم بالإنجليزية *' : 'Name (EN) *' }}</span>
+            <input v-model="form.nameEn" type="text" required :placeholder="locale === 'ar' ? 'مثال: iPhone 17 Pro Max' : 'e.g. iPhone 17 Pro Max'" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Name (AR) *</span>
-            <input v-model="form.nameAr" type="text" required placeholder="مثال: أردوينو أونو R3" dir="rtl" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الاسم بالعربية *' : 'Name (AR) *' }}</span>
+            <input v-model="form.nameAr" type="text" required :placeholder="locale === 'ar' ? 'مثال: آيفون 17 برو ماكس' : 'e.g. آيفون 17 برو ماكس'" dir="rtl" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
         </div>
 
@@ -688,8 +688,8 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Slug (URL identifier)</span>
-            <input v-model="form.slug" type="text" placeholder="Auto-generated if empty" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الرابط (Slug)' : 'Slug (URL identifier)' }}</span>
+            <input v-model="form.slug" type="text" :placeholder="locale === 'ar' ? 'يُنشأ تلقائياً إذا تُرك فارغاً' : 'Auto-generated if empty'" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
           <span />
 
@@ -768,7 +768,7 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
           </div>
 
           <p class="mt-2 text-[13px] text-muted">
-            {{ locale === 'ar' ? 'مثال: مولتيميتر، جهاز قياس، فلوك، multimeter، Fluke 87V' : 'Example: multimeter, measuring device, fluke, multimeter, Fluke 87V' }}
+            {{ locale === 'ar' ? 'مثال: آيفون، ايفون 17، iPhone 17 Pro، جوال أبل' : 'Example: iphone, iPhone 17 Pro, apple phone, smartphone' }}
           </p>
         </div>
 
@@ -931,7 +931,7 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
           <span class="mt-2 block text-xs font-semibold text-text">
             {{ locale === 'ar' ? 'اضغط لاختيار الصور أو اسحبها هنا' : 'Click to browse images or drag & drop files here' }}
           </span>
-          <span class="mt-1 block text-[11px] text-muted">JPG, PNG, or WEBP. Max 5MB each.</span>
+          <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'JPG أو PNG أو WEBP. الحد الأقصى 5 ميجابايت للصورة.' : 'JPG, PNG, or WEBP. Max 5MB each.' }}</span>
         </div>
         <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="hidden" @change="onFiles" />
       </label>

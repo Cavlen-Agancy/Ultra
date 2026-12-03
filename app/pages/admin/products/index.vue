@@ -50,10 +50,10 @@ const { data, refresh, pending } = await useAsyncData('admin-products', () => fe
 ), { watch: [page] })
 
 const { data: inventorySummary, refresh: refreshInventorySummary } = await useAsyncData('admin-products-inventory-summary', () =>
-  fetch<{ totalValue: number, activeCount: number, lowCount: number, totalCount: number }>('/api/admin/inventory/summary'),
+  fetch<{ totalValue: number, activeCount: number, lowCount: number, totalCount: number, missingCostCount?: number }>('/api/admin/inventory/summary'),
 )
 
-const inventoryCards = computed(() => inventorySummary.value || { totalValue: 0, activeCount: 0, lowCount: 0, totalCount: 0 })
+const inventoryCards = computed(() => inventorySummary.value || { totalValue: 0, activeCount: 0, lowCount: 0, totalCount: 0, missingCostCount: 0 })
 
 const { money } = useMoney()
 function formatInventoryMoney(n: number): string {
@@ -248,6 +248,9 @@ async function shareProduct(p: Row) {
             {{ formatInventoryMoney(inventoryCards.totalValue) }}
           </p>
           <p class="text-[11px] text-muted">{{ locale === 'ar' ? '(سعر شراء × كمية)' : '(cost × qty)' }}</p>
+          <p v-if="inventoryCards.missingCostCount" class="mt-0.5 text-[11px] font-semibold text-warning">
+            {{ locale === 'ar' ? `⚠ ${inventoryCards.missingCostCount} منتج بدون سعر شراء، القيمة غير مكتملة` : `⚠ ${inventoryCards.missingCostCount} product(s) have no cost price, value is incomplete` }}
+          </p>
         </div>
       </div>
       <div class="flex items-center gap-3 border-t pt-4 sm:border-t-0 sm:border-s sm:ps-4 sm:pt-0" :style="{ borderColor: 'var(--color-border)' }">
@@ -357,7 +360,7 @@ async function shareProduct(p: Row) {
     <!-- Products Table Card -->
     <div class="overflow-hidden rounded-md border bg-surface shadow-xs" :style="{ borderColor: 'var(--color-border)' }">
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[1020px] text-start text-[13px] [&_td]:align-middle [&_th]:align-middle">
+        <table class="w-full min-w-[900px] text-start text-[13px] [&_td]:align-middle [&_th]:align-middle">
           <thead class="sticky top-0 z-10">
             <tr class="border-b bg-border/10 text-[10px] font-semibold uppercase tracking-wider text-muted dark:text-muted" :style="{ borderColor: 'var(--color-border)' }">
               <th scope="col" class="px-4 py-3 text-start">{{ locale === 'ar' ? 'المنتج' : 'Product' }}</th>
@@ -453,7 +456,7 @@ async function shareProduct(p: Row) {
                   :title="locale === 'ar' ? (p.isActive ? 'نشط (اضغط للتعطيل)' : 'معطل (اضغط للتفعيل)') : (p.isActive ? 'Active (click to deactivate)' : 'Inactive (click to activate)')"
                   @click="toggleProductActive(p)"
                 >
-                  <span class="sr-only">{{ p.isActive ? 'Active' : 'Inactive' }}</span>
+                  <span class="sr-only">{{ p.isActive ? (locale === 'ar' ? 'نشط' : 'Active') : (locale === 'ar' ? 'معطل' : 'Inactive') }}</span>
                   <span
                     v-if="togglingId === p.id"
                     class="absolute inset-0 flex items-center justify-center"

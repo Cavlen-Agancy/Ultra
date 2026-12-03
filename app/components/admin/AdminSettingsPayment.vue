@@ -65,16 +65,16 @@ async function saveAndClearSecrets() {
         <label class="flex cursor-pointer items-center gap-3 rounded-md border p-3.5 transition-colors hover:bg-surface dark:hover:bg-ink-800/40" :style="{ borderColor: 'var(--color-border)' }">
           <input v-model="form.codEnabled" type="checkbox" class="h-4 w-4 rounded accent-primary" />
           <div>
-            <span class="block text-xs font-bold text-text">Cash on Delivery (COD)</span>
-            <span class="text-[11px] text-muted">Customers pay in cash upon receiving the order shipment.</span>
+            <span class="block text-xs font-bold text-text">{{ locale === 'ar' ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery (COD)' }}</span>
+            <span class="text-[11px] text-muted">{{ locale === 'ar' ? 'يدفع العميل نقداً عند استلام الطلب.' : 'Customers pay in cash upon receiving the order shipment.' }}</span>
           </div>
         </label>
 
         <label class="flex cursor-pointer items-center gap-3 rounded-md border p-3.5 transition-colors hover:bg-surface dark:hover:bg-ink-800/40" :style="{ borderColor: 'var(--color-border)' }">
           <input v-model="form.onlineEnabled" type="checkbox" class="h-4 w-4 rounded accent-primary" />
           <div>
-            <span class="block text-xs font-bold text-text">Online Card / Wallet Payment</span>
-            <span class="text-[11px] text-muted">Accept credit/debit cards and electronic wallets via payment gateway.</span>
+            <span class="block text-xs font-bold text-text">{{ locale === 'ar' ? 'الدفع الإلكتروني (بطاقة / محفظة)' : 'Online Card / Wallet Payment' }}</span>
+            <span class="text-[11px] text-muted">{{ locale === 'ar' ? 'قبول البطاقات والمحافظ الإلكترونية عبر بوابة الدفع.' : 'Accept credit/debit cards and electronic wallets via payment gateway.' }}</span>
           </div>
         </label>
       </div>
@@ -95,29 +95,29 @@ async function saveAndClearSecrets() {
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Gateway Provider Name</span>
-            <input v-model="form.gatewayName" type="text" placeholder="e.g. Paymob, Fawry" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'اسم مزود بوابة الدفع' : 'Gateway Provider Name' }}</span>
+            <input v-model="form.gatewayName" type="text" :placeholder="locale === 'ar' ? 'مثال: Paymob، Fawry' : 'e.g. Paymob, Fawry'" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Environment Mode</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'وضع التشغيل' : 'Environment Mode' }}</span>
             <select v-model="form.gatewayMode" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }">
-              <option value="sandbox">Sandbox (بيئة الاختبار)</option>
-              <option value="production">Production (بيئة العمل المباشرة)</option>
+              <option value="sandbox">{{ locale === 'ar' ? 'بيئة الاختبار (Sandbox)' : 'Sandbox' }}</option>
+              <option value="production">{{ locale === 'ar' ? 'بيئة العمل المباشرة (Production)' : 'Production' }}</option>
             </select>
           </label>
         </div>
 
         <div v-if="data?.payment?.hasCredentials" class="rounded-md bg-primary/10 p-3 text-xs text-primary dark:bg-primary/15 dark:text-primary">
-          ✓ Active credentials are encrypted and stored safely. Leave fields blank to keep existing secrets.
+          {{ locale === 'ar' ? '✓ بيانات الاعتماد الحالية مشفرة ومحفوظة بأمان. اترك الحقول فارغة للإبقاء على المفاتيح الحالية.' : '✓ Active credentials are encrypted and stored safely. Leave fields blank to keep existing secrets.' }}
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">API Key</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'مفتاح API' : 'API Key' }}</span>
             <input v-model="form.apiKey" type="password" placeholder="••••••••••••••••" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" autocomplete="off" />
           </label>
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Secret Key</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'المفتاح السري' : 'Secret Key' }}</span>
             <input v-model="form.secretKey" type="password" placeholder="••••••••••••••••" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" autocomplete="off" />
           </label>
         </div>

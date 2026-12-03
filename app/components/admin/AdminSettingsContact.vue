@@ -47,19 +47,19 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
 
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Primary Phone Number</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رقم الهاتف الأساسي' : 'Primary Phone Number' }}</span>
           <input v-model="form.contactPhone1" type="text" placeholder="Phone number" dir="ltr" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Secondary Phone Number</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رقم الهاتف الثانوي' : 'Secondary Phone Number' }}</span>
           <input v-model="form.contactPhone2" type="text" placeholder="Phone number" dir="ltr" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">WhatsApp Number</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رقم واتساب' : 'WhatsApp Number' }}</span>
           <input v-model="form.contactWhatsapp" type="text" placeholder="Phone number" dir="ltr" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Official Email</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'البريد الرسمي' : 'Official Email' }}</span>
           <input v-model="form.contactEmail" type="email" placeholder="info@example.com" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
       </div>
@@ -76,11 +76,11 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
 
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Address (EN)</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'العنوان بالإنجليزية' : 'Address (EN)' }}</span>
           <textarea v-model="form.contactAddressEn" rows="2.5" placeholder="Store address" class="w-full rounded-md border bg-surface p-2.5 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Address (AR)</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'العنوان بالعربية' : 'Address (AR)' }}</span>
           <textarea v-model="form.contactAddressAr" rows="2.5" dir="rtl" placeholder="عنوان المتجر" class="w-full rounded-md border bg-surface p-2.5 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: missingAddressAr ? '#F59E0B' : 'var(--color-border)' }" />
           <span v-if="missingAddressAr" class="mt-1 block text-[11px] font-medium text-warning dark:text-warning">
             {{ locale === 'ar' ? 'تنبيه: العنوان بالإنجليزية موجود لكن الترجمة العربية فارغة.' : 'Heads up: English is filled but the Arabic translation is empty.' }}
@@ -102,7 +102,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Facebook class="h-3.5 w-3.5 text-[#1877F2]" />
-            <span>Facebook Page URL</span>
+            <span>{{ locale === 'ar' ? 'رابط صفحة فيسبوك' : 'Facebook Page URL' }}</span>
           </span>
           <input v-model="form.socialFacebook" type="url" placeholder="https://facebook.com/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
@@ -110,7 +110,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Instagram class="h-3.5 w-3.5 text-[#E4405F]" />
-            <span>Instagram Profile URL</span>
+            <span>{{ locale === 'ar' ? 'رابط حساب إنستغرام' : 'Instagram Profile URL' }}</span>
           </span>
           <input v-model="form.socialInstagram" type="url" placeholder="https://instagram.com/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" dir="ltr" />
         </label>
@@ -118,7 +118,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Music2 class="h-3.5 w-3.5 text-text" />
-            <span>TikTok Profile URL</span>
+            <span>{{ locale === 'ar' ? 'رابط حساب تيك توك' : 'TikTok Profile URL' }}</span>
           </span>
           <input v-model="form.socialTiktok" type="url" placeholder="https://tiktok.com/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" dir="ltr" />
         </label>
@@ -126,7 +126,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Youtube class="h-3.5 w-3.5 text-[#FF0000]" />
-            <span>YouTube Channel URL</span>
+            <span>{{ locale === 'ar' ? 'رابط قناة يوتيوب' : 'YouTube Channel URL' }}</span>
           </span>
           <input v-model="form.socialYoutube" type="url" placeholder="https://youtube.com/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" dir="ltr" />
         </label>
@@ -134,7 +134,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Linkedin class="h-3.5 w-3.5 text-[#0A66C2]" />
-            <span>LinkedIn Company URL</span>
+            <span>{{ locale === 'ar' ? 'رابط شركة لينكدإن' : 'LinkedIn Company URL' }}</span>
           </span>
           <input v-model="form.socialLinkedin" type="url" placeholder="https://linkedin.com/company/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" dir="ltr" />
         </label>
@@ -142,7 +142,7 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
             <Twitter class="h-3.5 w-3.5 text-text" />
-            <span>X (Twitter) Profile URL</span>
+            <span>{{ locale === 'ar' ? 'رابط حساب X (تويتر)' : 'X (Twitter) Profile URL' }}</span>
           </span>
           <input v-model="form.socialX" type="url" placeholder="https://x.com/..." :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" dir="ltr" />
         </label>

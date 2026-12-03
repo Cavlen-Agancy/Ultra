@@ -39,30 +39,30 @@ const {
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Meta Title Template (EN)</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'قالب عنوان الميتا (إنجليزي)' : 'Meta Title Template (EN)' }}</span>
             <input v-model="form.seoMetaTitleTemplateEn" type="text" placeholder="{page} | Ultra" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Meta Title Template (AR)</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'قالب عنوان الميتا (عربي)' : 'Meta Title Template (AR)' }}</span>
             <input v-model="form.seoMetaTitleTemplateAr" type="text" placeholder="{page} | Ultra" dir="rtl" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Default Meta Description (EN)</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'وصف الميتا الافتراضي (إنجليزي)' : 'Default Meta Description (EN)' }}</span>
             <textarea v-model="form.seoMetaDescriptionEn" rows="2.5" placeholder="Bilingual online store — quality products with fast delivery..." class="w-full rounded-md border bg-surface p-2.5 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
           <label class="block">
-            <span class="mb-1.5 block text-xs font-semibold text-text">Default Meta Description (AR)</span>
+            <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'وصف الميتا الافتراضي (عربي)' : 'Default Meta Description (AR)' }}</span>
             <textarea v-model="form.seoMetaDescriptionAr" rows="2.5" dir="rtl" placeholder="متجر إلكتروني — أضف وصف المتجر هنا..." class="w-full rounded-md border bg-surface p-2.5 text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
         </div>
 
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Default Keywords</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الكلمات المفتاحية الافتراضية' : 'Default Keywords' }}</span>
           <input v-model="form.seoKeywords" type="text" placeholder="ultra, online store" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
-          <span class="mt-1 block text-[11px] text-muted">Comma-separated keywords for meta tags.</span>
+          <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'كلمات مفتاحية مفصولة بفواصل لوسوم الميتا.' : 'Comma-separated keywords for meta tags.' }}</span>
         </label>
       </div>
     </div>
