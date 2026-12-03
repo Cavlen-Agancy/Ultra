@@ -193,6 +193,7 @@ onBeforeUnmount(() => {
             alt=""
             class="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none"
             loading="eager"
+            :fetchpriority="index === 0 ? 'high' : 'low'"
             decoding="async"
           />
         </picture>

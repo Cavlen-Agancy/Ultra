@@ -3,6 +3,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  routeRules: {
+    '/banner1.jpeg': { headers: { 'cache-control': 'public, max-age=604800' } },
+    '/logo.png': { headers: { 'cache-control': 'public, max-age=604800' } },
+  },
+
   vite: {
     server: {
       // Allow Cloudflare Quick Tunnel hostnames in dev (public demo URLs).
