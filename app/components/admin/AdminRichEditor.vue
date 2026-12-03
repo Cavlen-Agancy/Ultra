@@ -615,7 +615,7 @@ async function insertImage() {
         v-show="isPreview"
         class="min-h-[320px] w-full bg-border/10 p-4 text-sm text-text dark:text-text prose prose-slate max-w-none dark:prose-invert flow-root"
         :dir="dir"
-        v-html="modelValue || `<p class='text-muted italic'>${locale === 'ar' ? 'لا يوجد محتوى للمعاينة' : 'No content to preview'}</p>`"
+        v-html="sanitizeHtml(modelValue) || `<p class='text-muted italic'>${locale === 'ar' ? 'لا يوجد محتوى للمعاينة' : 'No content to preview'}</p>`"
       />
 
       <!-- ── Google Docs Style Active Image Bounding Box & Resizers ── -->

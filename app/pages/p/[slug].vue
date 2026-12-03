@@ -245,7 +245,7 @@ function getEmbedUrl(url: string, type?: string): string {
             <span v-if="p.compareAtPrice" class="text-sm text-black/55 line-through">{{ money(p.compareAtPrice) }}</span>
           </div>
 
-          <div v-if="desc" class="mt-7 border-t border-black/10 pt-6 text-sm leading-7 text-black/65 [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-xs [&_figcaption]:text-black/55 [&_img]:h-auto [&_img]:max-w-full" v-html="desc" />
+          <div v-if="desc" class="mt-7 border-t border-black/10 pt-6 text-sm leading-7 text-black/65 [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-xs [&_figcaption]:text-black/55 [&_img]:h-auto [&_img]:max-w-full" v-html="sanitizeHtml(desc)" />
 
           <div class="mt-8 border-t border-black/10 pt-6">
             <div class="flex flex-wrap items-center gap-3">
