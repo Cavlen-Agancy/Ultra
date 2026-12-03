@@ -21,6 +21,8 @@ export default defineEventHandler(async (event) => {
       seo: true,
       video: true,
       documents: { orderBy: { sortOrder: 'asc' } },
+      options: { orderBy: { sortOrder: 'asc' }, include: { values: { orderBy: { sortOrder: 'asc' } } } },
+      variants: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
     },
   })
 
@@ -33,8 +35,19 @@ export default defineEventHandler(async (event) => {
     : product.category
   // Internal fields (purchase cost, reorder threshold) must never reach the public API.
   const { costPrice: _cost, minStock: _min, ...publicProduct } = product
+  // Variants: never expose cost; expose availability and the price (null when priced on request).
+  const variants = ((publicProduct as any).variants || []).map((v: any) => ({
+    id: v.id,
+    sku: v.sku,
+    optionValueIds: v.optionValueIds,
+    price: v.priceOnRequest ? null : v.price,
+    compareAtPrice: v.priceOnRequest ? null : v.compareAtPrice,
+    stock: v.stock,
+    priceOnRequest: v.priceOnRequest,
+  }))
   const productResponse = {
     ...publicProduct,
+    variants,
     category: sharedCategory,
   }
 

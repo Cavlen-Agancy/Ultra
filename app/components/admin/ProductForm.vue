@@ -81,6 +81,9 @@ interface Existing {
   images: ProductImage[]
   video?: ProductVideo | null
   documents?: ProductDocument[]
+  hasVariants?: boolean
+  options?: Array<{ id: string, nameAr: string, nameEn: string, values: Array<{ id: string, valueAr: string, valueEn: string, colorHex?: string | null }> }>
+  variants?: Array<{ id: string, optionValueIds: string[], sku: string | null, price: string | number | null, compareAtPrice: string | number | null, costPrice: string | number | null, stock: number, isActive: boolean, priceOnRequest: boolean }>
 }
 
 const props = defineProps<{ existing?: Existing | null }>()
@@ -855,6 +858,17 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
           </label>
         </div>
       </div>
+    
+      <AdminVariantsEditor
+        v-if="isEditMode && props.existing"
+        :product-id="props.existing.id"
+        :initial-options="props.existing.options || []"
+        :initial-variants="props.existing.variants || []"
+        @saved="refreshNuxtData()"
+      />
+      <p v-else class="mt-6 text-xs text-muted">
+        {{ locale === 'ar' ? 'احفظ المنتج أولاً ثم عدّله لإضافة الخيارات والتركيبات (مساحة، لون، رامات...).' : 'Save the product first, then edit it to add options and variants (storage, color, RAM...).' }}
+      </p>
     </div>
 
     <!-- Step 3: Attributes & Specifications -->
