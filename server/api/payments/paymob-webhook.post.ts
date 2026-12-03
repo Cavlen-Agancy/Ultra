@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { safeEqual } from '../../utils/safe-compare'
 import { normalizeCurrency } from '../../../shared/currency'
 import { confirmPayment, getGatewayConfig } from '../../utils/payments'
 
@@ -34,11 +35,11 @@ export default defineEventHandler(async (event) => {
 
   const concatenated = HMAC_KEYS.map(k => hmacValue(pickPath(obj, k))).join('')
   const expected = createHmac('sha512', secret).update(concatenated).digest('hex')
-  if (expected !== receivedHmac.toLowerCase()) {
+  if (!safeEqual(expected, receivedHmac.toLowerCase())) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid signature' })
   }
 
-  if (obj?.success !== true) return { ok: true, confirmed: false }
+  if (obj?.success !== true || obj?.is_voided === true || obj?.is_refunded === true || obj?.pending === true) return { ok: true, confirmed: false }
 
   const orderNumber = String(obj?.order?.merchant_order_id || '')
   if (!orderNumber) throw createError({ statusCode: 400, statusMessage: 'Missing order reference' })
