@@ -27,7 +27,7 @@ export default defineNuxtConfig({
       firebaseVapidKey: '',
       // Canonical public site URL (e.g. https://ultra.example.com).
       // Used for Meta domain verification display + CAPI event_source_url.
-      siteUrl: '',
+      siteUrl: 'https://ultra.2.24.50.216.sslip.io',
     },
   },
 
@@ -54,6 +54,7 @@ export default defineNuxtConfig({
       { code: 'en', language: 'en-US', name: 'English', dir: 'ltr' },
     ],
     defaultLocale: 'ar',
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL || 'https://ultra.2.24.50.216.sslip.io',
     strategy: 'prefix_except_default',
     // The storefront always opens in Arabic; no automatic browser-language redirect.
     detectBrowserLanguage: false,

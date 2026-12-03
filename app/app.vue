@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const route = useRoute()
 const colorMode = useColorMode()
 
@@ -22,7 +22,7 @@ const faviconHref = computed(() => brandSettings.value?.faviconPath || null)
 const siteName = computed(() => brandSettings.value?.siteNameEn || 'Ultra')
 
 // hreflang alternates (ar default unprefixed, en under /en).
-const i18nHead = useLocaleHead({ addSeoAttributes: true })
+const i18nHead = useLocaleHead({ seo: true })
 
 useHead(() => ({
   htmlAttrs: {
@@ -36,6 +36,7 @@ useHead(() => ({
   meta: [
     { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#000000' },
     { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#FFFFFF' },
+    { name: 'description', content: t('brand.longDesc') },
     { property: 'og:site_name', content: siteName.value },
     ...(i18nHead.value.meta || []),
   ],

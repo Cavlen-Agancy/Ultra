@@ -1,11 +1,13 @@
+import { DEFAULT_CURRENCY } from '../../shared/currency'
+
 /**
- * Central money formatting for the neutral Ultra scaffold.
- * - Currency display is an explicit placeholder ("XXX") until the real store
- *   currency is configured. Do not assume a market or currency here.
+ * Central money formatting. Ultra sells in Egyptian pounds (EGP).
+ * - Arabic shows "ج.م", English shows "EGP".
  * - Digits: Latin (0-9) everywhere.
  */
 export function useMoney() {
-  const currency = 'XXX'
+  const { locale } = useI18n()
+  const currency = computed(() => (locale.value === 'ar' ? 'ج.م' : DEFAULT_CURRENCY))
 
   function format(amount: number | string | null | undefined, decimals = 2): string {
     const n = Number(amount) || 0
@@ -13,10 +15,10 @@ export function useMoney() {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     })
-    return `${str} ${currency}`
+    return `${str} ${currency.value}`
   }
 
-  const currencyLabel = computed(() => currency)
+  const currencyLabel = computed(() => currency.value)
 
   return { money: format, currencyLabel }
 }

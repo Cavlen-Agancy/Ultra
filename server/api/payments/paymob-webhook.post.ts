@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { normalizeCurrency } from '../../../shared/currency'
 import { confirmPayment, getGatewayConfig } from '../../utils/payments'
 
 // Paymob "Transaction Processed" callback. Verifies HMAC-SHA512 over the
@@ -48,7 +49,7 @@ export default defineEventHandler(async (event) => {
     provider: 'paymob',
     chargeId: String(obj?.id || ''),
     amount: amountCents / 100,
-    currency: String(obj?.currency || process.env.PAYMENT_CURRENCY || 'XXX'),
+    currency: String(obj?.currency || normalizeCurrency(process.env.PAYMENT_CURRENCY)),
   })
   return { ok, confirmed: ok }
 })

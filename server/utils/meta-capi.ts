@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { decryptData } from './encryption'
+import { normalizeCurrency } from '../../shared/currency'
 
 // Meta Conversions API (server events). Per Meta docs:
 // POST https://graph.facebook.com/{VERSION}/{PIXEL_ID}/events
@@ -68,7 +69,7 @@ export async function sendMetaCapiEvent(input: MetaCapiEvent): Promise<boolean> 
             : {}),
           user_data: userData,
           ...(input.value !== undefined
-            ? { custom_data: { value: input.value, currency: input.currency || process.env.PAYMENT_CURRENCY || 'XXX' } }
+            ? { custom_data: { value: input.value, currency: normalizeCurrency(input.currency || process.env.PAYMENT_CURRENCY) } }
             : {}),
         },
       ],
