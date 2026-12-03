@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY } from '../../shared/currency'
+import { DEFAULT_CURRENCY } from '~~/shared/currency'
 
 /**
  * Central money formatting. Ultra sells in Egyptian pounds (EGP).
