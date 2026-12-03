@@ -41,6 +41,43 @@ fi
 step "pull $ULTRA_IMAGE (no build on the server)"
 docker pull "$ULTRA_IMAGE"
 
+step "server .env: make sure currency and site URL are set (values are never printed)"
+ensure_env() {
+  # ensure_env KEY VALUE [replace-if-equal]: set when missing/empty (or equal to the placeholder).
+  local key="$1" val="$2" bad="${3:-}" cur
+  [ -f .env ] || { echo "no .env found, skipping $key"; return 0; }
+  cur="$(grep -E "^${key}=" .env | tail -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
+  if [ -z "$cur" ] || { [ -n "$bad" ] && [ "${cur^^}" = "$bad" ]; }; then
+    sed -i -E "/^${key}=/d" .env
+    printf '%s=%s\n' "$key" "$val" >> .env
+    echo "set $key"
+  else
+    echo "$key already set, left unchanged"
+  fi
+}
+ensure_env PAYMENT_CURRENCY EGP XXX
+ensure_env NUXT_PUBLIC_SITE_URL "${SITE_URL:-https://ultra.2.24.50.216.sslip.io}"
+
+step "database backup before migrations (pg_dump, kept on the server outside the repo)"
+BACKUP_DIR="${BACKUP_DIR:-/opt/apps/backups/ultra}"
+mkdir -p "$BACKUP_DIR" 2>/dev/null || { BACKUP_DIR="$HOME/ultra-backups"; mkdir -p "$BACKUP_DIR"; }
+if ! docker inspect -f '{{.State.Running}}' ultra_postgres 2>/dev/null | grep -q true; then
+  echo "ultra_postgres is not running, cannot back up. Aborting before any migration."
+  exit 1
+fi
+BACKUP_FILE="$BACKUP_DIR/ultra-$(date +%Y%m%d-%H%M%S).dump"
+if ! docker exec ultra_postgres pg_dump -U ultra -d ultra_db -Fc > "$BACKUP_FILE"; then
+  rm -f "$BACKUP_FILE"
+  echo "Backup FAILED. Aborting before any migration; the app is untouched."
+  exit 1
+fi
+if [ ! -s "$BACKUP_FILE" ]; then
+  rm -f "$BACKUP_FILE"; echo "Backup file is empty. Aborting."; exit 1
+fi
+echo "Backup saved: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+# keep the 14 newest backups
+ls -1t "$BACKUP_DIR"/ultra-*.dump 2>/dev/null | tail -n +15 | xargs -r rm -f
+
 step "ensure external network 'proxy' exists"
 docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
 
