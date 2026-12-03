@@ -419,6 +419,9 @@ model SiteSettings {
   contactPhone1      String?
   contactPhone2      String?
   contactWhatsapp    String?
+  // Prefilled WhatsApp text for "ask for price". Placeholders: {product} {variant} {url}.
+  whatsappAskMessageAr String?
+  whatsappAskMessageEn String?
   contactEmail       String?
   contactAddressAr   String? @db.Text
   contactAddressEn   String? @db.Text

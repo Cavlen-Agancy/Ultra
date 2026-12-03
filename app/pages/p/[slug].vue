@@ -117,9 +117,17 @@ const askHref = computed(() => {
   const c = contact.value || {}
   const num = toWhatsAppIntl(c.contactWhatsapp || c.contactPhone1 || '')
   const label = variantLabelFor(locale.value === 'ar' ? 'ar' : 'en')
-  const msg = locale.value === 'ar'
-    ? `مرحباً، أريد معرفة سعر ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`
-    : `Hi, I'd like to know the price of ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`
+  const custom = (locale.value === 'ar' ? c.whatsappAskMessageAr : c.whatsappAskMessageEn) as string | null | undefined
+  const fill = (tpl: string) => tpl
+    .replace(/\{product\}/g, name.value)
+    .replace(/\s*\(\{variant\}\)/g, label ? ` (${label})` : '')
+    .replace(/\{variant\}/g, label)
+    .replace(/\{url\}/g, pageUrl.value)
+  const msg = custom && custom.trim()
+    ? fill(custom)
+    : (locale.value === 'ar'
+        ? `مرحباً، أريد معرفة سعر ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`
+        : `Hi, I'd like to know the price of ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`)
   return num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`
 })
 

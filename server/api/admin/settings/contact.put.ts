@@ -33,6 +33,8 @@ export default defineEventHandler(async (event) => {
       contactPhone1: body.contactPhone1,
       contactPhone2: body.contactPhone2,
       contactWhatsapp: body.contactWhatsapp,
+      whatsappAskMessageAr: typeof body.whatsappAskMessageAr === 'string' ? (body.whatsappAskMessageAr.trim().slice(0, 500) || null) : undefined,
+      whatsappAskMessageEn: typeof body.whatsappAskMessageEn === 'string' ? (body.whatsappAskMessageEn.trim().slice(0, 500) || null) : undefined,
       contactEmail: body.contactEmail,
       contactAddressAr: body.contactAddressAr,
       contactAddressEn: body.contactAddressEn,
