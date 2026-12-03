@@ -10,6 +10,7 @@ export default defineNuxtConfig({
         'x-frame-options': 'SAMEORIGIN',
         'referrer-policy': 'strict-origin-when-cross-origin',
         'strict-transport-security': 'max-age=31536000',
+        'content-security-policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
         'permissions-policy': 'camera=(), microphone=(), geolocation=()',
       },
     },
