@@ -47,7 +47,7 @@ async function placeOrder() {
       method: 'POST',
       body: {
         customer: { ...form },
-        items: cart.items.map(i => ({ productId: i.productId, quantity: i.quantity })),
+        items: cart.items.map(i => ({ productId: i.productId, variantId: i.variantId || undefined, quantity: i.quantity })),
         paymentMethod: paymentMethod.value,
       },
     })
@@ -180,13 +180,14 @@ const inputCls = 'h-11 w-full border border-black/20 bg-white px-3 text-sm text-
           </div>
 
           <div class="max-h-80 space-y-4 overflow-y-auto py-4">
-            <div v-for="item in cart.items" :key="item.productId" class="flex items-center gap-3">
+            <div v-for="item in cart.items" :key="item.productId + (item.variantId || '')" class="flex items-center gap-3">
               <div class="relative h-16 w-14 shrink-0 overflow-hidden bg-white">
                 <img v-if="item.coverImage" :src="item.coverImage" :alt="locale === 'ar' ? item.nameAr : item.nameEn" class="h-full w-full object-cover" loading="lazy" />
                 <ShoppingBag v-else class="absolute inset-0 m-auto h-4 w-4 text-black/20" aria-hidden="true" />
               </div>
               <div class="min-w-0 flex-1 text-xs">
                 <p class="truncate font-medium text-black">{{ locale === 'ar' ? item.nameAr : item.nameEn }}</p>
+                <p v-if="item.variantId" class="mt-0.5 text-black/60">{{ locale === 'ar' ? item.variantLabelAr : item.variantLabelEn }}</p>
                 <p class="mt-1 text-black/60">{{ item.quantity }} × {{ money(item.price) }}</p>
               </div>
               <span class="shrink-0 text-xs font-semibold text-black">{{ money(item.price * item.quantity) }}</span>

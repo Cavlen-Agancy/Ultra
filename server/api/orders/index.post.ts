@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { normalizeCurrency } from '../../../shared/currency'
+import { variantLabel } from '../../../shared/variants'
 import { clientIp } from '../../utils/rate-limit'
 import { normalizePhone, orderCreateSchema, parseBody } from '../../utils/validate'
 
@@ -36,39 +37,66 @@ export default defineEventHandler(async (event) => {
       nameEn: true,
       costPrice: true,
       stock: true,
+      hasVariants: true,
+      options: { orderBy: { sortOrder: 'asc' }, select: { id: true, nameAr: true, nameEn: true, values: { select: { id: true, valueAr: true, valueEn: true } } } },
+      variants: { where: { isActive: true } },
     },
   })
-  
+
   if (dbProducts.length !== productIds.length) {
     throw createError({ statusCode: 400, statusMessage: 'One or more products are inactive or unavailable' })
   }
 
   const productMap = new Map(dbProducts.map(p => [p.id, p]))
 
+  // Resolve the variant for every line. Products with variants require one.
+  const lines = body.items.map((item: any) => {
+    const p = productMap.get(String(item.productId))!
+    const variantId = item.variantId ? String(item.variantId) : null
+    if (p.hasVariants) {
+      const v = variantId ? p.variants.find(x => x.id === variantId) : null
+      if (!v) throw createError({ statusCode: 400, statusMessage: `Please choose a valid option for ${p.nameEn}` })
+      if (v.priceOnRequest || v.price === null) {
+        throw createError({ statusCode: 400, statusMessage: `${p.nameEn} (${variantLabel(p.options, v.optionValueIds, 'en')}) is priced on request. Please contact us.` })
+      }
+      return { item, p, v }
+    }
+    if (variantId) throw createError({ statusCode: 400, statusMessage: `Invalid option for ${p.nameEn}` })
+    return { item, p, v: null as null | (typeof p.variants)[number] }
+  })
+
   // Stock check. Stock is only deducted when an order is Delivered, so
   // quantities in open orders (not yet delivered) are already promised.
-  const wanted = new Map<string, number>()
-  for (const item of body.items) {
-    wanted.set(String(item.productId), (wanted.get(String(item.productId)) || 0) + Number(item.quantity))
+  // Variant lines are counted per variant, plain products per product.
+  const keyOf = (pid: string, vid: string | null) => (vid ? `v:${vid}` : `p:${pid}`)
+  const wanted = new Map<string, { qty: number, stock: number, label: string, pid: string, vid: string | null }>()
+  for (const { item, p, v } of lines) {
+    const k = keyOf(p.id, v?.id || null)
+    const cur = wanted.get(k)
+    const label = v ? `${p.nameEn} (${variantLabel(p.options, v.optionValueIds, 'en')})` : p.nameEn
+    wanted.set(k, { qty: (cur?.qty || 0) + Number(item.quantity), stock: v ? v.stock : p.stock, label, pid: p.id, vid: v?.id || null })
   }
   const reserved = await prisma.orderItem.groupBy({
-    by: ['productId'],
+    by: ['productId', 'variantId'],
     where: {
       productId: { in: productIds },
       order: { status: { in: ['Pending', 'Processing', 'Shipped'] }, stockDeducted: false },
     },
     _sum: { quantity: true },
   })
-  const reservedMap = new Map(reserved.map(r => [r.productId as string, r._sum.quantity || 0]))
-  for (const [pid, qty] of wanted) {
-    const p = productMap.get(pid)!
-    const available = Math.max(0, p.stock - (reservedMap.get(pid) || 0))
-    if (qty > available) {
+  const reservedMap = new Map<string, number>()
+  for (const r of reserved) {
+    const k = keyOf(r.productId as string, (r as any).variantId || null)
+    reservedMap.set(k, (reservedMap.get(k) || 0) + (r._sum.quantity || 0))
+  }
+  for (const [k, w] of wanted) {
+    const available = Math.max(0, w.stock - (reservedMap.get(k) || 0))
+    if (w.qty > available) {
       throw createError({
         statusCode: 409,
         statusMessage: available > 0
-          ? `Only ${available} left in stock for ${p.nameEn}`
-          : `${p.nameEn} is out of stock`,
+          ? `Only ${available} left in stock for ${w.label}`
+          : `${w.label} is out of stock`,
       })
     }
   }
@@ -76,22 +104,26 @@ export default defineEventHandler(async (event) => {
   let totalAmount = 0
   const orderItems = []
 
-  for (const item of body.items) {
-    const pId = String(item.productId)
+  for (const { item, p: dbP, v } of lines) {
     const qty = Number(item.quantity)
     if (!Number.isFinite(qty) || qty <= 0) {
       throw createError({ statusCode: 400, statusMessage: 'Invalid quantity' })
     }
-    const dbP = productMap.get(pId)!
-    const subtotal = Number(dbP.price) * qty
+    const unit = v ? Number(v.price) : Number(dbP.price)
+    const subtotal = unit * qty
     totalAmount += subtotal
     orderItems.push({
       productId: dbP.id,
       productNameSnapshot: dbP.nameEn,
-      productPriceSnapshot: dbP.price,
-      productCostSnapshot: (dbP as any).costPrice ?? null,
+      productPriceSnapshot: v ? v.price! : dbP.price,
+      productCostSnapshot: v ? (v.costPrice ?? null) : ((dbP as any).costPrice ?? null),
       quantity: qty,
       subtotal,
+      ...(v ? {
+        variantId: v.id,
+        variantLabelEn: variantLabel(dbP.options, v.optionValueIds, 'en'),
+        variantLabelAr: variantLabel(dbP.options, v.optionValueIds, 'ar'),
+      } : {}),
     })
   }
 

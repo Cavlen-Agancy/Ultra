@@ -28,6 +28,9 @@ interface LandingProduct {
   attributes: { keyAr: string, keyEn: string, valueAr: string, valueEn: string }[]
   seo: { metaTitleEn: string | null, metaDescriptionEn: string | null } | null
   video?: { id: string, type: string, url: string } | null
+  hasVariants?: boolean
+  options?: { id: string, nameAr: string, nameEn: string, values: { id: string, valueAr: string, valueEn: string, colorHex?: string | null }[] }[]
+  variants?: { id: string, optionValueIds: string[], price: string | number | null, compareAtPrice: string | number | null, stock: number, priceOnRequest: boolean }[]
   documents?: { id: string, labelAr: string, labelEn: string, filePath: string, fileType: string, sortOrder: number }[]
 }
 
@@ -52,9 +55,77 @@ const siteBase = computed(() => (runtimeConfig.public.siteUrl as string) || '')
 
 const pageUrl = computed(() => `${siteBase.value}/p/${p.value.slug}`)
 
+const hasVariants = computed(() => !!p.value.hasVariants && !!p.value.options?.length && !!p.value.variants?.length)
+const selected = ref<Record<string, string>>({})
+const selectedValueIds = computed(() => Object.values(selected.value))
+const allSelected = computed(() => hasVariants.value && selectedValueIds.value.length === (p.value.options?.length || 0))
+const selectedVariant = computed(() => {
+  if (!allSelected.value) return null
+  return p.value.variants!.find(v => v.optionValueIds.length === selectedValueIds.value.length && selectedValueIds.value.every(id => v.optionValueIds.includes(id))) || null
+})
+// A value is available if some variant matches it together with the other current picks.
+function valueAvailable(optionId: string, valueId: string) {
+  const others = Object.entries(selected.value).filter(([oid]) => oid !== optionId).map(([, vid]) => vid)
+  return p.value.variants!.some(v => v.optionValueIds.includes(valueId) && others.every(id => v.optionValueIds.includes(id)))
+}
+function pick(optionId: string, valueId: string) {
+  const next = { ...selected.value }
+  if (next[optionId] === valueId) delete next[optionId]
+  else next[optionId] = valueId
+  // Drop picks that no longer lead to an existing combination.
+  for (const [oid, vid] of Object.entries(next)) {
+    if (oid === optionId) continue
+    const ids = Object.values(next)
+    if (!p.value.variants!.some(v => ids.every(id => v.optionValueIds.includes(id)))) delete next[oid]
+    void vid
+  }
+  selected.value = next
+}
+const variantLabelText = computed(() => {
+  if (!selectedVariant.value) return ''
+  const parts: string[] = []
+  for (const o of p.value.options || []) {
+    const v = o.values.find(x => selectedValueIds.value.includes(x.id))
+    if (v) parts.push(locale.value === 'ar' ? v.valueAr : v.valueEn)
+  }
+  return parts.join(' / ')
+})
+const variantLabelFor = (lang: 'ar' | 'en') => {
+  const parts: string[] = []
+  for (const o of p.value.options || []) {
+    const v = o.values.find(x => selectedValueIds.value.includes(x.id))
+    if (v) parts.push(lang === 'ar' ? v.valueAr : v.valueEn)
+  }
+  return parts.join(' / ')
+}
+const onRequest = computed(() => !!selectedVariant.value?.priceOnRequest)
+const shownPrice = computed(() => {
+  if (!hasVariants.value) return Number(p.value.price)
+  if (selectedVariant.value) return selectedVariant.value.priceOnRequest ? null : Number(selectedVariant.value.price)
+  return Number(p.value.price)
+})
+const shownCompare = computed(() => {
+  if (!hasVariants.value) return p.value.compareAtPrice
+  return selectedVariant.value && !selectedVariant.value.priceOnRequest ? selectedVariant.value.compareAtPrice : (selectedVariant.value ? null : p.value.compareAtPrice)
+})
+const showFrom = computed(() => hasVariants.value && !selectedVariant.value)
+const allOnRequest = computed(() => hasVariants.value && p.value.variants!.every(v => v.priceOnRequest))
+const variantOutOfStock = computed(() => !!selectedVariant.value && !selectedVariant.value.priceOnRequest && selectedVariant.value.stock <= 0)
+const needsSelection = computed(() => hasVariants.value && !selectedVariant.value)
+const contact = await useAsyncData('contact-wa', () => $fetch<any>('/api/settings/contact')).then(r => r.data)
+const askHref = computed(() => {
+  const c = contact.value || {}
+  const num = toWhatsAppIntl(c.contactWhatsapp || c.contactPhone1 || '')
+  const label = variantLabelFor(locale.value === 'ar' ? 'ar' : 'en')
+  const msg = locale.value === 'ar'
+    ? `مرحباً، أريد معرفة سعر ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`
+    : `Hi, I'd like to know the price of ${name.value}${label ? ` (${label})` : ''}\n${pageUrl.value}`
+  return num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`
+})
+
 const discountPercent = computed(() => {
-  const price = Number(p.value.price)
-  const compare = Number(p.value.compareAtPrice)
+  const price = Number(shownPrice.value)
+  const compare = Number(shownCompare.value)
   if (!compare || !Number.isFinite(price) || !Number.isFinite(compare)) return 0
   if (!(compare > price)) return 0
   return Math.round(((compare - price) / compare) * 100)
@@ -71,13 +142,27 @@ useHead(() => ({
         "image": p.value.images.map(i => siteBase.value + i.path),
         "description": plainText(desc.value, 300),
         "sku": p.value.slug,
-        "offers": {
-          "@type": "Offer",
-          "url": siteBase.value + "/p/" + p.value.slug,
-          "priceCurrency": "EGP",
-          "price": String(p.value.price),
-          "availability": "https://schema.org/InStock"
-        }
+        "offers": hasVariants.value
+          ? {
+              "@type": "AggregateOffer",
+              "priceCurrency": "EGP",
+              "lowPrice": String(p.value.price),
+              "offerCount": p.value.variants!.filter(v => !v.priceOnRequest).length,
+              "offers": p.value.variants!.filter(v => !v.priceOnRequest && v.price !== null).map(v => ({
+                "@type": "Offer",
+                "url": siteBase.value + "/p/" + p.value.slug,
+                "priceCurrency": "EGP",
+                "price": String(v.price),
+                "availability": v.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              })),
+            }
+          : {
+              "@type": "Offer",
+              "url": siteBase.value + "/p/" + p.value.slug,
+              "priceCurrency": "EGP",
+              "price": String(p.value.price),
+              "availability": "https://schema.org/InStock"
+            }
       })
     }
   ]
@@ -110,12 +195,16 @@ const cart = useCartStore()
 const { money } = useMoney()
 
 function handleAddToCart() {
+  if (hasVariants.value && (!selectedVariant.value || onRequest.value || variantOutOfStock.value)) return
   cart.addItem({
+    variantId: selectedVariant.value?.id || null,
+    variantLabelAr: selectedVariant.value ? variantLabelFor('ar') : null,
+    variantLabelEn: selectedVariant.value ? variantLabelFor('en') : null,
     productId: p.value.id || p.value.slug,
     slug: p.value.slug,
     nameAr: p.value.nameAr,
     nameEn: p.value.nameEn,
-    price: Number(p.value.price),
+    price: Number(shownPrice.value),
     coverImage: cover.value,
     quantity: quantity.value,
   })
@@ -241,8 +330,41 @@ function getEmbedUrl(url: string, type?: string): string {
           </h1>
 
           <div class="mt-5 flex flex-wrap items-baseline gap-3">
-            <span class="text-xl font-semibold text-black sm:text-2xl">{{ money(p.price) }}</span>
-            <span v-if="p.compareAtPrice" class="text-sm text-black/55 line-through">{{ money(p.compareAtPrice) }}</span>
+            <template v-if="shownPrice === null || allOnRequest">
+              <span class="text-lg font-semibold text-black">{{ locale === 'ar' ? 'السعر عند الطلب' : 'Price on request' }}</span>
+            </template>
+            <template v-else>
+              <span v-if="showFrom" class="text-sm text-black/60">{{ locale === 'ar' ? 'يبدأ من' : 'From' }}</span>
+              <span class="text-xl font-semibold text-black sm:text-2xl">{{ money(shownPrice) }}</span>
+              <span v-if="shownCompare" class="text-sm text-black/55 line-through">{{ money(shownCompare) }}</span>
+            </template>
+          </div>
+
+          <div v-if="hasVariants" class="mt-6 space-y-5">
+            <div v-for="o in p.options" :key="o.id">
+              <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/60">
+                {{ locale === 'ar' ? o.nameAr : o.nameEn }}
+                <span v-if="selected[o.id]" class="font-normal normal-case tracking-normal text-black">: {{ locale === 'ar' ? o.values.find(v => v.id === selected[o.id])?.valueAr : o.values.find(v => v.id === selected[o.id])?.valueEn }}</span>
+              </p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button
+                  v-for="v in o.values"
+                  :key="v.id"
+                  type="button"
+                  :disabled="!valueAvailable(o.id, v.id)"
+                  :aria-pressed="selected[o.id] === v.id"
+                  class="inline-flex min-h-10 items-center gap-2 border px-4 text-sm transition-colors disabled:cursor-not-allowed disabled:border-black/10 disabled:text-black/30 disabled:line-through"
+                  :class="selected[o.id] === v.id ? 'border-black bg-black text-white' : 'border-black/20 text-black hover:border-black'"
+                  @click="pick(o.id, v.id)"
+                >
+                  <span v-if="v.colorHex" class="h-3.5 w-3.5 rounded-full border border-black/20" :style="{ backgroundColor: v.colorHex }" aria-hidden="true" />
+                  {{ locale === 'ar' ? v.valueAr : v.valueEn }}
+                </button>
+              </div>
+            </div>
+            <p v-if="selectedVariant && !onRequest" class="text-xs" :class="variantOutOfStock ? 'text-ultra-600' : 'text-black/60'">
+              {{ variantOutOfStock ? (locale === 'ar' ? 'غير متوفر حالياً' : 'Out of stock') : (locale === 'ar' ? 'متوفر' : 'In stock') }}
+            </p>
           </div>
 
           <div v-if="desc" class="mt-7 border-t border-black/10 pt-6 text-sm leading-7 text-black/65 [&_figure]:my-5 [&_figcaption]:mt-2 [&_figcaption]:text-xs [&_figcaption]:text-black/55 [&_img]:h-auto [&_img]:max-w-full" v-html="sanitizeHtml(desc)" />
@@ -259,15 +381,26 @@ function getEmbedUrl(url: string, type?: string): string {
                 </button>
               </div>
 
+              <a
+                v-if="onRequest || allOnRequest"
+                :href="askHref"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 bg-[#25D366] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1ebe5b]"
+              >
+                <span>{{ locale === 'ar' ? 'اسأل عن السعر عبر واتساب' : 'Ask for price on WhatsApp' }}</span>
+              </a>
               <button
+                v-else
                 type="button"
-                class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 px-6 text-sm font-semibold text-white transition-colors"
+                :disabled="needsSelection || variantOutOfStock"
+                class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 px-6 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:bg-black/30"
                 :class="added ? 'bg-black' : 'bg-ultra-500 hover:bg-ultra-600'"
                 @click="handleAddToCart"
               >
                 <Check v-if="added" class="h-4 w-4" aria-hidden="true" />
                 <ShoppingCart v-else class="h-4 w-4" aria-hidden="true" />
-                <span>{{ added ? (locale === 'ar' ? 'تمت الإضافة للسلة' : 'Added to cart') : (locale === 'ar' ? 'إضافة إلى السلة' : 'Add to cart') }}</span>
+                <span>{{ added ? (locale === 'ar' ? 'تمت الإضافة للسلة' : 'Added to cart') : needsSelection ? (locale === 'ar' ? 'اختر الخيارات' : 'Select options') : variantOutOfStock ? (locale === 'ar' ? 'غير متوفر' : 'Out of stock') : (locale === 'ar' ? 'إضافة إلى السلة' : 'Add to cart') }}</span>
               </button>
             </div>
 
