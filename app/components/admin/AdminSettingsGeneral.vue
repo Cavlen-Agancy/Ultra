@@ -282,7 +282,7 @@ async function deleteLogo() {
           <span class="mt-2 block text-xs font-semibold text-text">
             {{ uploadingType === 'logo' ? (locale === 'ar' ? 'جاري الرفع…' : 'Uploading…') : (locale === 'ar' ? 'اضغط لاختيار الشعار أو اسحبه هنا' : 'Click to browse logo or drag & drop here') }}
           </span>
-          <span class="mt-1 block text-[11px] text-muted">PNG, SVG, or WEBP. Max 5MB.</span>
+          <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'PNG أو SVG أو WEBP. الحد الأقصى 5 ميجابايت.' : 'PNG, SVG, or WEBP. Max 5MB.' }}</span>
         </div>
         <input type="file" accept="image/*" class="hidden" @change="uploadFile('logo', $event)" />
       </label>
@@ -343,7 +343,7 @@ async function deleteLogo() {
             {{ locale === 'ar' ? 'اللون الأساسي الداكن' : 'Dark Primary' }}
           </span>
           <div class="flex items-center gap-2">
-            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.primaryDarkColor }" title="Pick color">
+            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.primaryDarkColor }" :title="locale === 'ar' ? 'اختر اللون' : 'Pick color'">
               <input v-model="form.primaryDarkColor" type="color" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
             </label>
             <input v-model="form.primaryDarkColor" type="text" placeholder="#000000" dir="ltr" :class="settingsInputCls" pattern="#[0-9a-fA-F]{6}" maxlength="7" />
@@ -355,7 +355,7 @@ async function deleteLogo() {
             {{ locale === 'ar' ? 'اللون الأساسي' : 'Primary' }}
           </span>
           <div class="flex items-center gap-2">
-            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.primaryColor }" title="Pick color">
+            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.primaryColor }" :title="locale === 'ar' ? 'اختر اللون' : 'Pick color'">
               <input v-model="form.primaryColor" type="color" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
             </label>
             <input v-model="form.primaryColor" type="text" placeholder="#000000" dir="ltr" :class="settingsInputCls" pattern="#[0-9a-fA-F]{6}" maxlength="7" />
@@ -367,7 +367,7 @@ async function deleteLogo() {
             {{ locale === 'ar' ? 'لون التمييز' : 'Accent' }}
           </span>
           <div class="flex items-center gap-2">
-            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.accentColor }" title="Pick color">
+            <label class="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-xs" :style="{ backgroundColor: form.accentColor }" :title="locale === 'ar' ? 'اختر اللون' : 'Pick color'">
               <input v-model="form.accentColor" type="color" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
             </label>
             <input v-model="form.accentColor" type="text" placeholder="#D2312D" dir="ltr" :class="settingsInputCls" pattern="#[0-9a-fA-F]{6}" maxlength="7" />
@@ -417,7 +417,7 @@ async function deleteLogo() {
           <p class="font-semibold text-text">
             {{ uploadingType === 'favicon' ? (locale === 'ar' ? 'جاري الرفع…' : 'Uploading…') : (locale === 'ar' ? 'اضغط أو اسحب ملف الأيقونة هنا' : 'Click or drag the icon file here') }}
           </p>
-          <p class="mt-1 text-[11px]">ICO, PNG. Square icon.</p>
+          <p class="mt-1 text-[11px]">{{ locale === 'ar' ? 'ICO أو PNG. أيقونة مربعة.' : 'ICO, PNG. Square icon.' }}</p>
         </div>
       </div>
     </div>

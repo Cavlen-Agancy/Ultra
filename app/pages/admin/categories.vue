@@ -489,39 +489,39 @@ const inputCls = 'h-10 w-full rounded-md border bg-transparent px-3 text-sm tran
           <!-- Dual Language Names -->
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">
-              <span class="mb-1 block text-xs font-semibold text-text">Name (EN) *</span>
-              <input v-model="form.nameEn" type="text" required placeholder="e.g. Microcontrollers" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+              <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الاسم بالإنجليزية *' : 'Name (EN) *' }}</span>
+              <input v-model="form.nameEn" type="text" required :placeholder="locale === 'ar' ? 'مثال: Cases' : 'e.g. Cases'" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
             </label>
             <label class="block">
-              <span class="mb-1 block text-xs font-semibold text-text">Name (AR) *</span>
-              <input v-model="form.nameAr" type="text" required placeholder="مثال: ميكروكنترولر" dir="rtl" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+              <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الاسم بالعربية *' : 'Name (AR) *' }}</span>
+              <input v-model="form.nameAr" type="text" required :placeholder="locale === 'ar' ? 'مثال: جرابات' : 'e.g. جرابات'" dir="rtl" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
             </label>
           </div>
 
           <!-- Slug -->
           <label class="block">
             <div class="flex items-center justify-between">
-              <span class="mb-1 block text-xs font-semibold text-text">Slug</span>
-              <span class="text-[11px] text-muted">Auto-generated if left empty</span>
+              <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الرابط (Slug)' : 'Slug' }}</span>
+              <span class="text-[11px] text-muted">{{ locale === 'ar' ? 'يُنشأ تلقائياً إذا تُرك فارغاً' : 'Auto-generated if left empty' }}</span>
             </div>
-            <input v-model="form.slug" type="text" placeholder="e.g. microcontrollers" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
+            <input v-model="form.slug" type="text" :placeholder="'e.g. cases'" :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
 
           <!-- Dual Language Descriptions -->
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">
-              <span class="mb-1 block text-xs font-semibold text-text">Description (EN)</span>
+              <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الوصف بالإنجليزية' : 'Description (EN)' }}</span>
               <textarea v-model="form.descriptionEn" rows="2" class="w-full rounded-md border bg-transparent p-2.5 text-xs transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: 'var(--color-border)' }" />
             </label>
             <label class="block">
-              <span class="mb-1 block text-xs font-semibold text-text">Description (AR)</span>
+              <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'الوصف بالعربية' : 'Description (AR)' }}</span>
               <textarea v-model="form.descriptionAr" rows="2" dir="rtl" class="w-full rounded-md border bg-transparent p-2.5 text-xs transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" :style="{ borderColor: 'var(--color-border)' }" />
             </label>
           </div>
 
           <!-- Cover Image Upload with Preview -->
           <div>
-            <span class="mb-1 block text-xs font-semibold text-text">Cover Image</span>
+            <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'صورة الغلاف' : 'Cover Image' }}</span>
             <div class="flex items-start gap-4 rounded-md border p-3" :style="{ borderColor: 'var(--color-border)' }">
               <div class="relative flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-border/40">
                 <img v-if="coverPreview" :src="coverPreview" alt="Preview" class="h-full w-full object-cover" loading="lazy" />
@@ -534,14 +534,14 @@ const inputCls = 'h-10 w-full rounded-md border bg-transparent px-3 text-sm tran
                   class="block w-full text-xs text-muted file:me-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20 cursor-pointer"
                   @change="onCoverChange"
                 />
-                <span class="mt-1 block text-[11px] text-muted">JPG, PNG or WEBP (Max 5MB)</span>
+                <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'JPG أو PNG أو WEBP (الحد الأقصى 5 ميجابايت)' : 'JPG, PNG or WEBP (Max 5MB)' }}</span>
               </div>
             </div>
           </div>
 
           <!-- Cover Video URL -->
           <label class="block">
-            <span class="mb-1 block text-xs font-semibold text-text">Cover Video URL (Optional)</span>
+            <span class="mb-1 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رابط فيديو الغلاف (اختياري)' : 'Cover Video URL (Optional)' }}</span>
             <input v-model="form.coverVideoUrl" type="url" placeholder="https://..." :class="inputCls" :style="{ borderColor: 'var(--color-border)' }" />
           </label>
 

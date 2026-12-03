@@ -284,10 +284,10 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-xs transiti
     </AdminPageHeader>
 
     <!-- Tabs -->
-    <div class="mb-6 flex border-b" :style="{ borderColor: 'var(--color-border)' }">
+    <div class="mb-6 flex overflow-x-auto border-b" :style="{ borderColor: 'var(--color-border)' }">
       <button
         type="button"
-        class="inline-flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
+        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
         :class="activeTab === 'banners' ? 'border-primary text-primary dark:border-accent dark:text-accent' : 'border-transparent text-muted hover:text-text dark:hover:text-muted'"
         @click="switchTab('banners')"
       >
@@ -298,7 +298,7 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-xs transiti
 
       <button
         type="button"
-        class="inline-flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
+        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
         :class="activeTab === 'announcements' ? 'border-primary text-primary dark:border-accent dark:text-accent' : 'border-transparent text-muted hover:text-text dark:hover:text-muted'"
         @click="switchTab('announcements')"
       >
@@ -308,7 +308,7 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-xs transiti
 
       <button
         type="button"
-        class="inline-flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
+        class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold transition-colors"
         :class="activeTab === 'ticker' ? 'border-primary text-primary dark:border-accent dark:text-accent' : 'border-transparent text-muted hover:text-text dark:hover:text-muted'"
         @click="switchTab('ticker')"
       >

@@ -108,7 +108,7 @@ const userInitials = computed(() => {
           >
             <div class="leading-tight min-w-0">
               <span class="font-heading text-sm font-bold tracking-tight text-white block truncate">{{ t('brand.name') }}</span>
-              <span class="block text-[10px] font-medium tracking-wider text-white/55 uppercase">Admin Panel</span>
+              <span class="block text-[10px] font-medium tracking-wider text-white/55 uppercase">{{ locale === 'ar' ? 'لوحة الإدارة' : 'Admin Panel' }}</span>
             </div>
           </NuxtLink>
 

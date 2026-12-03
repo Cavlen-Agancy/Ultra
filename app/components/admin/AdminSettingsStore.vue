@@ -37,15 +37,15 @@ const {
 
       <div class="grid max-w-xl gap-4 sm:grid-cols-2">
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Default Currency Code</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رمز العملة الافتراضية' : 'Default Currency Code' }}</span>
           <input v-model="form.defaultCurrency" type="text" placeholder="EGP" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
           <span class="mt-1 block text-[11px] text-muted">Default currency displayed across product pricing and checkout.</span>
         </label>
 
         <label class="block">
-          <span class="mb-1.5 block text-xs font-semibold text-text">Products Per Page</span>
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'عدد المنتجات في الصفحة' : 'Products Per Page' }}</span>
           <input v-model.number="form.productsPerPage" type="number" min="4" max="100" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
-          <span class="mt-1 block text-[11px] text-muted">Default number of items displayed per catalog pagination page.</span>
+          <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'عدد العناصر الافتراضي في كل صفحة من الكتالوج.' : 'Default number of items displayed per catalog pagination page.' }}</span>
         </label>
       </div>
 

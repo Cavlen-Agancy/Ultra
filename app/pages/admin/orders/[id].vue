@@ -402,7 +402,7 @@ function formatDate(d: string) {
             </h2>
             <div class="flex items-center gap-2.5 text-xs font-semibold text-text dark:text-text">
               <CreditCard class="h-4 w-4 text-primary" aria-hidden="true" />
-              <span>{{ data.order.paymentMethod === 'COD' ? (locale === 'ar' ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery') : (locale === 'ar' ? 'دفع إلكتروني (Online)' : 'Online Card Payment') }}</span>
+              <span>{{ data.order.paymentMethod === 'COD' ? (locale === 'ar' ? 'الدفع عند الاستلام' : 'Cash on Delivery') : (locale === 'ar' ? 'دفع إلكتروني' : 'Online Card Payment') }}</span>
             </div>
           </div>
 
@@ -423,11 +423,11 @@ function formatDate(d: string) {
                   :style="{ borderColor: 'var(--color-border)' }"
                   :disabled="updating"
                 >
-                  <option value="Pending">Pending (قيد الانتظار)</option>
-                  <option value="Processing">Processing (قيد التجهيز)</option>
-                  <option value="Shipped">Shipped (تم الشحن)</option>
-                  <option value="Delivered">Delivered (تم التسليم)</option>
-                  <option value="Cancelled">Cancelled (ملغي)</option>
+                  <option value="Pending">{{ locale === 'ar' ? 'قيد الانتظار' : 'Pending' }}</option>
+                  <option value="Processing">{{ locale === 'ar' ? 'قيد التجهيز' : 'Processing' }}</option>
+                  <option value="Shipped">{{ locale === 'ar' ? 'تم الشحن' : 'Shipped' }}</option>
+                  <option value="Delivered">{{ locale === 'ar' ? 'تم التسليم' : 'Delivered' }}</option>
+                  <option value="Cancelled">{{ locale === 'ar' ? 'ملغي' : 'Cancelled' }}</option>
                 </select>
 
                 <button

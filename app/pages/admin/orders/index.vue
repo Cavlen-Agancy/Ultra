@@ -147,11 +147,11 @@ function formatDate(d: string) {
           @change="applyFilters"
         >
           <option value="">{{ locale === 'ar' ? 'جميع الحالات' : 'All Statuses' }}</option>
-          <option value="Pending">Pending (قيد الانتظار)</option>
-          <option value="Processing">Processing (قيد التجهيز)</option>
-          <option value="Shipped">Shipped (تم الشحن)</option>
-          <option value="Delivered">Delivered (تم التسليم)</option>
-          <option value="Cancelled">Cancelled (ملغي)</option>
+          <option value="Pending">{{ locale === 'ar' ? 'قيد الانتظار' : 'Pending' }}</option>
+          <option value="Processing">{{ locale === 'ar' ? 'قيد التجهيز' : 'Processing' }}</option>
+          <option value="Shipped">{{ locale === 'ar' ? 'تم الشحن' : 'Shipped' }}</option>
+          <option value="Delivered">{{ locale === 'ar' ? 'تم التسليم' : 'Delivered' }}</option>
+          <option value="Cancelled">{{ locale === 'ar' ? 'ملغي' : 'Cancelled' }}</option>
         </select>
 
         <!-- Payment Method Filter -->
@@ -162,8 +162,8 @@ function formatDate(d: string) {
           @change="applyFilters"
         >
           <option value="">{{ locale === 'ar' ? 'جميع طرق الدفع' : 'All Payment Methods' }}</option>
-          <option value="COD">{{ locale === 'ar' ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery' }}</option>
-          <option value="ONLINE">{{ locale === 'ar' ? 'دفع إلكتروني (Online)' : 'Online Payment' }}</option>
+          <option value="COD">{{ locale === 'ar' ? 'الدفع عند الاستلام' : 'Cash on Delivery' }}</option>
+          <option value="ONLINE">{{ locale === 'ar' ? 'دفع إلكتروني' : 'Online Payment' }}</option>
         </select>
 
         <!-- Apply Button -->
