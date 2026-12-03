@@ -1,71 +1,137 @@
 #!/usr/bin/env bash
 # Production deploy for Ultra on the shared VPS.
-# GitHub Actions only SSHes in and runs this script; the image is built ON the
-# server. All compose calls target docker-compose.prod.yml. Concurrency is
-# guarded by flock so two overlapping deploys cannot interleave commands.
+# The image is built by GitHub Actions and pushed to GHCR. This script NEVER
+# builds: it pulls the given image, migrates, recreates the app and waits for
+# health. If the new app is not healthy it rolls back to the previous image.
+#
+# Required env:  ULTRA_IMAGE   full image ref, e.g. ghcr.io/cavlen-agancy/ultra:<sha>
+# Optional env:  GHCR_USER     with the GHCR token on stdin, logs in before pull
+#                              (skipped when the image is already local/public)
 set -euo pipefail
 
-# Repo root = script dir (script lives at the repo root).
 cd "$(dirname "$0")"
 
+: "${ULTRA_IMAGE:?ULTRA_IMAGE is required (ghcr.io/cavlen-agancy/ultra:<tag>)}"
+export ULTRA_IMAGE
+
 COMPOSE_FILE="docker-compose.prod.yml"
-IMAGE="ultra-app:prod"
 APP_CONTAINER="ultra_app"
 MIGRATE_CONTAINER="ultra_migrate"
-LOCK="/var/lock/ultra-deploy-build.lock"
+LOCK="/var/lock/ultra-deploy.lock"
 WAIT_SECONDS=150
 LOGS_LINES=40
+PREV_FILE=".previous-image"
 
 # Serialized: wait until any previous deploy finishes.
 exec 9>"$LOCK"
 flock 9
 
 step() { echo -e "\n==> $1"; }
+compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
-step "git pull --ff-only origin main"
-git pull --ff-only origin main
+# Remember what is running now so we can roll back.
+PREV_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$APP_CONTAINER" 2>/dev/null || true)"
 
-step "build $IMAGE (nice -n 10 / ionice -c2 -n7)"
-nice -n 10 ionice -c2 -n7 docker compose -f "$COMPOSE_FILE" build app
+if [ -n "${GHCR_USER:-}" ] && [ ! -t 0 ]; then
+  step "log in to ghcr.io"
+  docker login ghcr.io -u "$GHCR_USER" --password-stdin
+  trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+fi
+
+step "pull $ULTRA_IMAGE (no build on the server)"
+docker pull "$ULTRA_IMAGE"
+
+step "server .env: make sure currency and site URL are set (values are never printed)"
+ensure_env() {
+  # ensure_env KEY VALUE [replace-if-equal]: set when missing/empty (or equal to the placeholder).
+  local key="$1" val="$2" bad="${3:-}" cur
+  [ -f .env ] || { echo "no .env found, skipping $key"; return 0; }
+  cur="$(grep -E "^${key}=" .env | tail -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || true)"
+  if [ -z "$cur" ] || { [ -n "$bad" ] && [ "${cur^^}" = "$bad" ]; }; then
+    sed -i -E "/^${key}=/d" .env
+    printf '%s=%s\n' "$key" "$val" >> .env
+    echo "set $key"
+  else
+    echo "$key already set, left unchanged"
+  fi
+}
+ensure_env PAYMENT_CURRENCY EGP XXX
+ensure_env NUXT_PUBLIC_SITE_URL "${SITE_URL:-https://ultra.2.24.50.216.sslip.io}"
+
+step "database backup before migrations (pg_dump, kept on the server outside the repo)"
+BACKUP_DIR="${BACKUP_DIR:-/opt/apps/backups/ultra}"
+mkdir -p "$BACKUP_DIR" 2>/dev/null || { BACKUP_DIR="$HOME/ultra-backups"; mkdir -p "$BACKUP_DIR"; }
+if ! docker inspect -f '{{.State.Running}}' ultra_postgres 2>/dev/null | grep -q true; then
+  echo "ultra_postgres is not running, cannot back up. Aborting before any migration."
+  exit 1
+fi
+BACKUP_FILE="$BACKUP_DIR/ultra-$(date +%Y%m%d-%H%M%S).dump"
+if ! docker exec ultra_postgres pg_dump -U ultra -d ultra_db -Fc > "$BACKUP_FILE"; then
+  rm -f "$BACKUP_FILE"
+  echo "Backup FAILED. Aborting before any migration; the app is untouched."
+  exit 1
+fi
+if [ ! -s "$BACKUP_FILE" ]; then
+  rm -f "$BACKUP_FILE"; echo "Backup file is empty. Aborting."; exit 1
+fi
+echo "Backup saved: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+# keep the 14 newest backups
+ls -1t "$BACKUP_DIR"/ultra-*.dump 2>/dev/null | tail -n +15 | xargs -r rm -f
 
 step "ensure external network 'proxy' exists"
 docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
 
 step "apply migrations (one-shot migrate service)"
-docker compose -f "$COMPOSE_FILE" up -d migrate
-MIG_ERR="$(docker inspect -f '{{.State.Error}}' "$MIGRATE_CONTAINER" 2>/dev/null || true)"
-if [ -n "$MIG_ERR" ] && [ "$MIG_ERR" != "<nil>" ]; then
-  echo "Migration container failed to start: $MIG_ERR"
-fi
+docker rm -f "$MIGRATE_CONTAINER" >/dev/null 2>&1 || true
+compose up -d migrate
 MIGRATE_RC="$(docker wait "$MIGRATE_CONTAINER" 2>/dev/null || echo 1)"
 if [ "$MIGRATE_RC" != "0" ]; then
   echo "Migration FAILED (exit code $MIGRATE_RC). Last logs:"
-  docker compose -f "$COMPOSE_FILE" logs --tail="$LOGS_LINES" migrate || docker logs --tail="$LOGS_LINES" "$MIGRATE_CONTAINER" 2>/dev/null || true
+  docker logs --tail="$LOGS_LINES" "$MIGRATE_CONTAINER" 2>/dev/null || true
+  echo "App was NOT recreated; the previous version is still running."
   exit 1
 fi
 
-step "recreate app container ($APP_CONTAINER)"
-docker compose -f "$COMPOSE_FILE" up -d --force-recreate app
+wait_healthy() {
+  local i status
+  for i in $(seq 1 "$WAIT_SECONDS"); do
+    status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-health{{end}}' "$APP_CONTAINER" 2>/dev/null || echo missing)"
+    if [ "$status" = "healthy" ]; then return 0; fi
+    sleep 1
+  done
+  STATUS="$status"
+  return 1
+}
+
+step "recreate app container ($APP_CONTAINER) on $ULTRA_IMAGE"
+compose up -d --force-recreate app
 
 step "wait up to ${WAIT_SECONDS}s for $APP_CONTAINER to become healthy"
-HEALTHY=""
-for i in $(seq 1 "$WAIT_SECONDS"); do
-  STATUS="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-health{{end}}' "$APP_CONTAINER" 2>/dev/null || echo missing)"
-  if [ "$STATUS" = "healthy" ]; then HEALTHY=1; break; fi
-  sleep 1
-done
-
-step "prune dangling images (dangling only — never other projects' images)"
-docker image prune -f
-
-step "last $LOGS_LINES log lines of $APP_CONTAINER"
-docker compose -f "$COMPOSE_FILE" logs --tail="$LOGS_LINES" app
-
-if [ -z "$HEALTHY" ]; then
+STATUS=""
+if wait_healthy; then
+  echo "$ULTRA_IMAGE" > "$PREV_FILE"
+  step "prune dangling images (dangling only, never other projects' images)"
+  docker image prune -f
+  step "last $LOGS_LINES log lines of $APP_CONTAINER"
+  compose logs --tail="$LOGS_LINES" app
   echo ""
-  echo "FAILED: $APP_CONTAINER did not become healthy within ${WAIT_SECONDS}s (last health status: ${STATUS:-unknown})."
-  exit 1
+  echo "Deploy OK: migration completed, $APP_CONTAINER is healthy on $ULTRA_IMAGE."
+  exit 0
 fi
 
 echo ""
-echo "Deploy OK: migration completed, $APP_CONTAINER is healthy."
+echo "FAILED: $APP_CONTAINER not healthy within ${WAIT_SECONDS}s (last status: ${STATUS:-unknown})."
+compose logs --tail="$LOGS_LINES" app || true
+
+if [ -n "$PREV_IMAGE" ] && [ "$PREV_IMAGE" != "$ULTRA_IMAGE" ] && docker image inspect "$PREV_IMAGE" >/dev/null 2>&1; then
+  step "ROLLBACK to $PREV_IMAGE"
+  ULTRA_IMAGE="$PREV_IMAGE" compose up -d --force-recreate app
+  if ULTRA_IMAGE="$PREV_IMAGE" wait_healthy; then
+    echo "Rolled back: $APP_CONTAINER is healthy on $PREV_IMAGE. Deploy of $ULTRA_IMAGE FAILED."
+  else
+    echo "Rollback image also not healthy. Manual action needed."
+  fi
+else
+  echo "No previous image available to roll back to."
+fi
+exit 1

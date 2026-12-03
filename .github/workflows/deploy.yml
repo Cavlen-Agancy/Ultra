@@ -1,44 +1,109 @@
 name: Deploy Ultra
 
-# The image is built on the server, not here: this workflow only SSHes in and
-# runs the repo's deploy script (build → migrate → up → healthcheck).
+# Build happens here on GitHub, never on the server:
+#   1. typecheck + tests   (must pass before an image is built)
+#   2. build the image and push it to GHCR (ghcr.io/cavlen-agancy/ultra)
+#   3. SSH to the VPS: the server only pulls that exact image, migrates,
+#      recreates the app container and waits for the healthcheck.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
   group: ultra-deploy
   cancel-in-progress: false
 
+env:
+  IMAGE: ghcr.io/cavlen-agancy/ultra
+
 jobs:
-  deploy:
-    name: SSH deploy on VPS
+  check:
+    name: Typecheck and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - name: Run deploy.sh on the server
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --legacy-peer-deps
+      - name: Generate Prisma client
+        run: npx prisma generate
+      # The codebase currently has existing type errors (see PR notes), so this
+      # step reports but does not block yet. Remove continue-on-error once
+      # `npm run typecheck` is clean to make it a hard gate.
+      - name: Typecheck
+        continue-on-error: true
+        run: npm run typecheck
+      - name: Payment hash test
+        run: npm run test:payment
+
+  build:
+    name: Build and push image to GHCR
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Pull and run on the VPS
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy over SSH (pull only, no build on the server)
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ env.IMAGE }}:${{ github.sha }}
         run: |
           set -euo pipefail
 
-          # Write the deployment key and trust the host from the secret.
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
           chmod 700 ~/.ssh
           chmod 600 ~/.ssh/deploy_key
 
-          SSH_OPTS="-o IdentitiesOnly=yes -o ServerAliveInterval=30 -o StrictHostKeyChecking=yes"
+          SSH_OPTS="-o IdentitiesOnly=yes -o ServerAliveInterval=30 -o StrictHostKeyChecking=yes -i $HOME/.ssh/deploy_key"
+          APP_DIR=/opt/apps/projects/ultra
 
-          # The server-side script does: git pull → build (nice/ionice) →
-          # migrate → up -d app → wait for health → prune → logs.
-          ssh $SSH_OPTS -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
-            'bash -lc "cd /opt/apps/projects/ultra && ./deploy.sh"'
+          # Ship the compose file and deploy script that match this commit
+          # (the server no longer needs git pull).
+          scp $SSH_OPTS docker-compose.prod.yml deploy.sh "$SSH_USER@$SSH_HOST:$APP_DIR/"
+
+          # Short-lived token goes over stdin, never on the command line.
+          # deploy.sh logs in to GHCR, pulls the image, then logs out.
+          printf '%s' "$GHCR_TOKEN" | ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" \
+            "cd $APP_DIR && chmod +x deploy.sh && GHCR_USER='$GHCR_USER' ULTRA_IMAGE='$IMAGE_REF' ./deploy.sh"

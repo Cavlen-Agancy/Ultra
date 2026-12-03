@@ -79,7 +79,9 @@ Docker production files:
 - `docker-compose.prod.yml` (VPS)
 - `deploy.sh`
 
-The production image is `ultra-app:prod`, containers are `ultra_app`,
+The production image is built by GitHub Actions and pushed to
+`ghcr.io/cavlen-agancy/ultra` (tagged with the commit SHA and `latest`). The
+server only pulls it; `deploy.sh` never builds. Containers are `ultra_app`,
 `ultra_migrate`, and `ultra_postgres`, and the named volumes are `ultra_*`.
 
 ## Checks
