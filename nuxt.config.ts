@@ -4,6 +4,15 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   routeRules: {
+    '/**': {
+      headers: {
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'SAMEORIGIN',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+        'strict-transport-security': 'max-age=31536000',
+        'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+      },
+    },
     '/banner1.jpeg': { headers: { 'cache-control': 'public, max-age=604800' } },
     '/logo.png': { headers: { 'cache-control': 'public, max-age=604800' } },
   },
