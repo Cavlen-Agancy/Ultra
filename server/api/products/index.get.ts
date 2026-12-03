@@ -107,6 +107,7 @@ export default defineEventHandler(async (event) => {
         nameEn: true,
         price: true,
         compareAtPrice: true,
+        hasVariants: true,
         categories: { select: { category: { select: { id: true, slug: true, nameAr: true, nameEn: true } } } },
         images: { where: { isCover: true }, take: 1, select: { path: true } },
       },

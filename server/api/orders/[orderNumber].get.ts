@@ -46,6 +46,8 @@ export default defineEventHandler(async (event) => {
         select: {
           id: true,
           productNameSnapshot: true,
+          variantLabelAr: true,
+          variantLabelEn: true,
           productPriceSnapshot: true,
           quantity: true,
           subtotal: true,

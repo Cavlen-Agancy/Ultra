@@ -97,7 +97,7 @@ export async function createInvoiceFromOrder(orderId: string) {
   // Store per-unit prices net of VAT; the balancing cent (if any) lands on
   // the tax line so invoice total always equals the charged order total.
   const netLines = order.items.map(i => ({
-    name: i.productNameSnapshot,
+    name: (i as any).variantLabelEn ? `${i.productNameSnapshot} (${(i as any).variantLabelEn})` : i.productNameSnapshot,
     quantity: i.quantity,
     unitPrice: withTax ? round2(Number(i.productPriceSnapshot) * 100 / (100 + rate)) : Number(i.productPriceSnapshot),
   }))

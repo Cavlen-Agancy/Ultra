@@ -241,7 +241,7 @@ function formatDate(d: string) {
                   <tr v-for="item in data.order.items" :key="item.id" class="text-xs">
                     <td class="py-3 font-medium text-text">
                       <div class="flex items-center gap-2">
-                        <span>{{ item.productNameSnapshot }}</span>
+                        <span>{{ item.productNameSnapshot }}<span v-if="item.variantLabelEn" class="text-muted"> · {{ locale === 'ar' ? item.variantLabelAr : item.variantLabelEn }}</span></span>
                         <span v-if="!item.productId" class="rounded bg-error/10 px-1.5 py-0.2 text-[10px] font-medium text-error dark:bg-error/15 dark:text-error">
                           Archived
                         </span>
@@ -466,7 +466,7 @@ function formatDate(d: string) {
             </p>
             <ul class="mt-3 max-h-48 space-y-1.5 overflow-y-auto rounded-lg bg-surface p-3 text-xs">
               <li v-for="item in data.order.items" :key="item.id" class="flex items-center justify-between gap-2">
-                <span class="min-w-0 truncate font-semibold text-text dark:text-text">{{ item.productNameSnapshot }}</span>
+                <span class="min-w-0 truncate font-semibold text-text dark:text-text">{{ item.productNameSnapshot }}<template v-if="item.variantLabelEn"> · {{ locale === 'ar' ? item.variantLabelAr : item.variantLabelEn }}</template></span>
                 <span class="shrink-0 font-mono text-muted">
                   {{ locale === 'ar' ? `خصم ${item.quantity} قطعة` : `−${item.quantity} pcs` }}
                 </span>

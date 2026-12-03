@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { syncProductFromVariants } from '../../../../utils/variants'
 import { orderStatusSchema, parseBody, refundReasonSchema } from '../../../../utils/validate'
 
 const orderStatusUpdateSchema = z.object({
@@ -13,7 +14,7 @@ export default defineEventHandler(async (event) => {
 
   const existing = await prisma.order.findUnique({
     where: { id: id || '' },
-    include: { items: { select: { productId: true, quantity: true, productNameSnapshot: true } } },
+    include: { items: { select: { productId: true, variantId: true, quantity: true, productNameSnapshot: true } } },
   })
   if (!existing) throw createError({ statusCode: 404, statusMessage: 'Order not found' })
 
@@ -53,10 +54,16 @@ export default defineEventHandler(async (event) => {
     if (shouldRestock) {
       for (const item of existing.items) {
         if (!item.productId) continue
-        await tx.product.updateMany({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        })
+        if (item.variantId) {
+          await tx.productVariant.updateMany({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } })
+          await syncProductFromVariants(tx, item.productId)
+        }
+        else {
+          await tx.product.updateMany({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          })
+        }
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
@@ -76,10 +83,17 @@ export default defineEventHandler(async (event) => {
           where: { id: item.productId },
           select: { costPrice: true },
         })
-        await tx.product.updateMany({
-          where: { id: item.productId },
-          data: { stock: { decrement: item.quantity } },
-        })
+        if (item.variantId) {
+          await tx.productVariant.updateMany({ where: { id: item.variantId }, data: { stock: { decrement: item.quantity } } })
+          await tx.$executeRaw`UPDATE "ProductVariant" SET stock = 0 WHERE stock < 0 AND id = ${item.variantId}`
+          await syncProductFromVariants(tx, item.productId)
+        }
+        else {
+          await tx.product.updateMany({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } },
+          })
+        }
         await tx.stockMovement.create({
           data: {
             productId: item.productId,

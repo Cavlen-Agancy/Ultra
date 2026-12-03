@@ -7,6 +7,7 @@ interface Card {
   nameAr: string
   nameEn: string
   price: string | number
+  hasVariants?: boolean
   compareAtPrice: string | number | null
   coverImage: string | null
   category?: { slug: string, nameAr: string, nameEn: string } | null
@@ -35,6 +36,7 @@ const discountPercent = computed(() => {
 })
 
 function onAddToCart() {
+  if (props.product.hasVariants) { navigateTo(localePath(`/p/${props.product.slug}`)); return }
   cartStore.addItem({
     productId: props.product.id || props.product.slug,
     slug: props.product.slug,
@@ -80,6 +82,7 @@ function onAddToCart() {
           {{ name }}
         </h3>
         <div class="mt-2 flex flex-wrap items-baseline gap-2">
+          <span v-if="props.product.hasVariants" class="text-xs text-black/60">{{ locale === 'ar' ? 'يبدأ من' : 'From' }}</span>
           <span class="font-heading text-[18px] font-bold text-black">{{ money(props.product.price) }}</span>
           <span
             v-if="props.product.compareAtPrice"
@@ -99,7 +102,7 @@ function onAddToCart() {
       >
         <Check v-if="added" class="h-3.5 w-3.5" aria-hidden="true" />
         <ShoppingBag v-else class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{{ added ? (locale === 'ar' ? 'أُضيف إلى السلة' : 'Added') : (locale === 'ar' ? 'أضف للسلة' : 'Add to cart') }}</span>
+        <span>{{ added ? (locale === 'ar' ? 'أُضيف إلى السلة' : 'Added') : (props.product.hasVariants ? (locale === 'ar' ? 'اختر الخيارات' : 'Select options') : (locale === 'ar' ? 'أضف للسلة' : 'Add to cart')) }}</span>
       </button>
     </div>
   </article>

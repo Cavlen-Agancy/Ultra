@@ -16,6 +16,7 @@ const idString = z.string().trim().min(1).max(100)
 // ── Orders ──
 export const orderItemSchema = z.object({
   productId: idString,
+  variantId: idString.nullish(),
   quantity: z.coerce.number().int().min(1).max(100),
 })
 

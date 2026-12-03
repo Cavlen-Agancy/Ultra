@@ -33,6 +33,8 @@ useHead(() => ({
 interface OrderItem {
   id: string
   productNameSnapshot: string
+  variantLabelAr?: string | null
+  variantLabelEn?: string | null
   productPriceSnapshot: string | number
   quantity: number
   subtotal: string | number
@@ -331,6 +333,7 @@ onMounted(() => {
                     <span v-else class="font-semibold text-text truncate block">
                       {{ item.productNameSnapshot }}
                     </span>
+                    <span v-if="item.variantLabelEn" class="block text-[11px] text-muted">{{ locale === 'ar' ? item.variantLabelAr : item.variantLabelEn }}</span>
                     <span class="text-[11px] text-muted font-mono">
                       {{ item.quantity }} × {{ money(item.productPriceSnapshot) }}
                     </span>
