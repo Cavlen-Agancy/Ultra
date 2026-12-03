@@ -23,7 +23,7 @@ function isHttpsRequest(event: H3Event): boolean {
 }
 
 const SESSION_REMEMBER_SECONDS = 60 * 60 * 24 * 30 // "Remember me": 30 days
-const SESSION_DEFAULT_SECONDS = 60 * 60 * 24 // without it: browser-session cookie, hard cap 24h
+const SESSION_DEFAULT_SECONDS = 60 * 60 * 24 * 7 // without it: 7 days
 
 function sessionConfig(event: H3Event, remember = false) {
   const config = useRuntimeConfig(event)
@@ -35,16 +35,16 @@ function sessionConfig(event: H3Event, remember = false) {
   return {
     name: 'ultra_admin_session',
     password,
-    // Seal/read TTL is the longest allowed lifetime; the 24h cap for sessions
+    // Seal/read TTL is the longest allowed lifetime; the 7-day cap for sessions
     // without "remember me" is enforced in getSessionUser from loginAt.
     maxAge: SESSION_REMEMBER_SECONDS,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production' && isHttps,
       sameSite: 'lax' as const,
-      // "Remember me": persistent cookie. Otherwise a browser-session cookie (no expiry).
-      maxAge: remember ? SESSION_REMEMBER_SECONDS : undefined,
-      expires: remember ? new Date(Date.now() + SESSION_REMEMBER_SECONDS * 1000) : undefined,
+      // Persistent cookie: 30 days with "Remember me", otherwise 7 days.
+      maxAge: remember ? SESSION_REMEMBER_SECONDS : SESSION_DEFAULT_SECONDS,
+      expires: new Date(Date.now() + (remember ? SESSION_REMEMBER_SECONDS : SESSION_DEFAULT_SECONDS) * 1000),
       path: '/',
     },
   }
@@ -53,7 +53,7 @@ function sessionConfig(event: H3Event, remember = false) {
 export async function getSessionUser(event: H3Event): Promise<SessionUser | null> {
   const session = await useSession<SessionUser>(event, sessionConfig(event))
   if (!session.data.userId) return null
-  // Sessions created without "remember me" last at most 24h (older sessions have no loginAt and are left alone).
+  // Sessions created without "remember me" last at most 7 days (older sessions have no loginAt and are left alone).
   const d = session.data as Record<string, unknown>
   if (d.remember === false && typeof d.loginAt === 'number' && Date.now() - d.loginAt > SESSION_DEFAULT_SECONDS * 1000) {
     await clearSession(event, sessionConfig(event))
