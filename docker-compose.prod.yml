@@ -4,7 +4,8 @@
 # Docker network `proxy`. NOTHING is published to the host.
 #
 # Secrets live ONLY in the server-side `.env` at the project root (never in
-# the repo). `deploy.sh` runs: build -> migrate -> app.
+# the repo). The image is built by GitHub Actions and pushed to GHCR; the server
+# only pulls it. `deploy.sh` runs: pull -> migrate -> app.
 name: ultra
 
 services:
@@ -30,11 +31,10 @@ services:
     networks:
       - internal
 
-  # One-shot migration job. Same image as app, pull_policy never (built on the
-  # server by deploy.sh), never restarted.
+  # One-shot migration job. Same prebuilt image as app, never restarted.
   migrate:
-    image: ultra-app:prod
-    pull_policy: never
+    image: ${ULTRA_IMAGE:-ghcr.io/cavlen-agancy/ultra:latest}
+    pull_policy: never   # deploy.sh pulls explicitly before this runs
     container_name: ultra_migrate
     restart: "no"
     command: ["npx", "prisma", "migrate", "deploy"]
@@ -49,10 +49,8 @@ services:
       - internal
 
   app:
-    image: ultra-app:prod
-    pull_policy: never
-    build:
-      context: .
+    image: ${ULTRA_IMAGE:-ghcr.io/cavlen-agancy/ultra:latest}
+    pull_policy: never   # deploy.sh pulls explicitly before this runs
     container_name: ultra_app
     restart: unless-stopped
     env_file:
