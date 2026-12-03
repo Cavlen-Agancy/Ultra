@@ -4,9 +4,19 @@ import type { H3Event } from 'h3'
 // Acceptable until Redis is introduced; each instance tracks its own counters.
 const hits = new Map<string, number[]>()
 
+// The app sits behind Nginx Proxy Manager, which overwrites X-Real-IP with the
+// real peer address and APPENDS that address to X-Forwarded-For. Anything the
+// client itself puts at the start of X-Forwarded-For is untrusted, so we never
+// use the first entry: prefer X-Real-IP, then the LAST X-Forwarded-For entry
+// (the one the proxy added), then the socket address.
 export function clientIp(event: H3Event): string {
   try {
-    return getRequestIP(event, { xForwardedFor: true }) || 'unknown'
+    const real = String(getRequestHeader(event, 'x-real-ip') || '').trim()
+    if (real) return real
+    const xff = String(getRequestHeader(event, 'x-forwarded-for') || '')
+      .split(',').map(v => v.trim()).filter(Boolean)
+    if (xff.length) return xff[xff.length - 1]!
+    return event.node?.req?.socket?.remoteAddress || 'unknown'
   }
   catch {
     return 'unknown'

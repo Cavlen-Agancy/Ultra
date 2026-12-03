@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { clientIp } from '../../utils/rate-limit'
 import { normalizePhone, orderCreateSchema, parseBody } from '../../utils/validate'
 
 export default defineEventHandler(async (event) => {
@@ -101,7 +102,7 @@ export default defineEventHandler(async (event) => {
     eventId: orderNumber,
     email: order.customerEmail,
     phone: order.customerPhone,
-    clientIp: getRequestIP(event, { xForwardedFor: true }) || undefined,
+    clientIp: clientIp(event),
     clientUa: getRequestHeader(event, 'user-agent') || undefined,
     value: totalAmount,
     currency,
