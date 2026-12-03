@@ -35,6 +35,7 @@ export default defineEventHandler(async (event) => {
       price: true,
       nameEn: true,
       costPrice: true,
+      stock: true,
     },
   })
   
@@ -43,6 +44,34 @@ export default defineEventHandler(async (event) => {
   }
 
   const productMap = new Map(dbProducts.map(p => [p.id, p]))
+
+  // Stock check. Stock is only deducted when an order is Delivered, so
+  // quantities in open orders (not yet delivered) are already promised.
+  const wanted = new Map<string, number>()
+  for (const item of body.items) {
+    wanted.set(String(item.productId), (wanted.get(String(item.productId)) || 0) + Number(item.quantity))
+  }
+  const reserved = await prisma.orderItem.groupBy({
+    by: ['productId'],
+    where: {
+      productId: { in: productIds },
+      order: { status: { in: ['Pending', 'Processing', 'Shipped'] }, stockDeducted: false },
+    },
+    _sum: { quantity: true },
+  })
+  const reservedMap = new Map(reserved.map(r => [r.productId as string, r._sum.quantity || 0]))
+  for (const [pid, qty] of wanted) {
+    const p = productMap.get(pid)!
+    const available = Math.max(0, p.stock - (reservedMap.get(pid) || 0))
+    if (qty > available) {
+      throw createError({
+        statusCode: 409,
+        statusMessage: available > 0
+          ? `Only ${available} left in stock for ${p.nameEn}`
+          : `${p.nameEn} is out of stock`,
+      })
+    }
+  }
 
   let totalAmount = 0
   const orderItems = []
