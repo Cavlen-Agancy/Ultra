@@ -1,7 +1,7 @@
 import { defineEventHandler, readMultipartFormData, createError } from 'h3'
 import { requirePermission } from '../../../utils/auth'
 import { prisma } from '../../../utils/prisma'
-import { storeFile } from '../../../utils/storage'
+import { storeOptimizedImage } from '../../../utils/storage'
 
 export default defineEventHandler(async (event) => {
   await requirePermission(event, 'banners.manage')
@@ -11,6 +11,6 @@ export default defineEventHandler(async (event) => {
   const file = formData[0]!
   if (!file.filename || !file.data?.length) throw createError({ statusCode: 400, message: 'Invalid file' })
 
-  const { relativePath } = await storeFile(file.data, 'banners', `banner-${Date.now()}-${file.filename}`)
+  const { relativePath } = await storeOptimizedImage(file.data, 'banners', 'banner', 1600)
   return { success: true, path: relativePath }
 })

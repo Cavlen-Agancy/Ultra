@@ -1,7 +1,7 @@
 import { defineEventHandler, readMultipartFormData, createError } from 'h3'
 import { requirePermission } from '../../../utils/auth'
 import { prisma } from '../../../utils/prisma'
-import { assertImagePart, storeFile } from '../../../utils/storage'
+import { assertImagePart, storeOptimizedImage } from '../../../utils/storage'
 import { heroImageSlotData, parseHeroImageSlot, parseHeroImageVariant } from '../../../utils/hero-images'
 
 export default defineEventHandler(async (event) => {
@@ -22,10 +22,11 @@ export default defineEventHandler(async (event) => {
   const variantPart = formData.find(part => part.name === 'variant')
   const slot = parseHeroImageSlot(slotPart?.data.toString('utf8'))
   const variant = parseHeroImageVariant(variantPart?.data.toString('utf8'))
-  const { relativePath } = await storeFile(
+  const { relativePath } = await storeOptimizedImage(
     file.data,
     'settings',
-    `hero-${slot}-${variant}-${Date.now()}-${file.filename}`,
+    `hero-${slot}-${variant}`,
+    variant === 'mobile' ? 1080 : 1920,
   )
   const data = heroImageSlotData(slot, variant, relativePath)
 

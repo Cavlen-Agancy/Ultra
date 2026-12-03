@@ -108,6 +108,24 @@ export function resolveUploadPath(parts: string[]): string | null {
 
 import fsSync from 'fs'
 
+/** Resize + convert an uploaded image to WebP and store it (hero, banners, logo). */
+export async function storeOptimizedImage(
+  data: Buffer,
+  folder: string,
+  baseName: string,
+  maxWidth: number,
+): Promise<{ relativePath: string }> {
+  let buffer: Buffer
+  try {
+    buffer = await sharp(data).rotate().resize({ width: maxWidth, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer()
+  }
+  catch {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid image file' })
+  }
+  const safeBase = baseName.replace(/[^a-zA-Z0-9\-_]/g, '_').slice(0, 60) || 'image'
+  return storeFile(buffer, folder, `${safeBase}-${Date.now()}.webp`)
+}
+
 export async function storeFile(data: Buffer, folder: string, filename: string): Promise<{ relativePath: string }> {
   assertSafeId(folder.replace(/\//g, '')) // basic check, though folder might have slashes
   const dir = join(storageRoot(), folder)
