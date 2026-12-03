@@ -27,6 +27,9 @@ export default defineEventHandler(async (event) => {
   // First-time transition to Delivered deducts item quantities from product stock.
   const shouldDeduct = status === 'Delivered' && existing.status !== 'Delivered' && !existing.stockDeducted
 
+  // Cancelling or refunding an order whose stock was already deducted puts it back.
+  const shouldRestock = (status === 'Cancelled' || status === 'Refunded') && existing.stockDeducted
+
   const result = await prisma.$transaction(async (tx) => {
     const updated = await tx.order.update({
       where: { id: existing.id },
@@ -35,6 +38,7 @@ export default defineEventHandler(async (event) => {
       data: {
         status,
         ...(shouldDeduct ? { stockDeducted: true } : {}),
+        ...(shouldRestock ? { stockDeducted: false } : {}),
         ...(status === 'Refunded' ? { refundReason } : {}),
         ...(existing.status === 'Refunded' && status !== 'Refunded' ? { refundReason: null } : {}),
       },
@@ -46,6 +50,25 @@ export default defineEventHandler(async (event) => {
         changedByUserId: actor.userId,
       },
     })
+    if (shouldRestock) {
+      for (const item of existing.items) {
+        if (!item.productId) continue
+        await tx.product.updateMany({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        })
+        await tx.stockMovement.create({
+          data: {
+            productId: item.productId,
+            quantity: item.quantity,
+            costPrice: null,
+            reason: 'return',
+            userId: actor.userId,
+            userName: actor.name,
+          },
+        })
+      }
+    }
     if (shouldDeduct) {
       for (const item of existing.items) {
         if (!item.productId) continue
@@ -74,5 +97,5 @@ export default defineEventHandler(async (event) => {
     return updated
   })
 
-  return { order: result, stockDeducted: shouldDeduct || existing.stockDeducted }
+  return { order: result, stockDeducted: shouldRestock ? false : (shouldDeduct || existing.stockDeducted) }
 })

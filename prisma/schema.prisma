@@ -475,7 +475,7 @@ model StockMovement {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   quantity  Int // +added / −deducted
   costPrice Decimal? @db.Decimal(10, 2)
-  reason    String   @default("adjustment") // 'initial' | 'adjustment' | 'delivery'
+  reason    String   @default("adjustment") // 'initial' | 'adjustment' | 'delivery' | 'return'
   userId    String?
   userName  String?
   createdAt DateTime @default(now())

@@ -35,7 +35,8 @@ export default defineEventHandler(async (event) => {
         select: { salary: true },
       }),
       prisma.stockMovement.findMany({
-        where: { createdAt: { gte: pStart, lt: pEnd }, quantity: { gt: 0 } },
+        // 'return' movements (cancelled/refunded orders) are not purchases.
+        where: { createdAt: { gte: pStart, lt: pEnd }, quantity: { gt: 0 }, reason: { not: 'return' } },
         select: { quantity: true, costPrice: true },
       }),
       prisma.expense.findMany({
