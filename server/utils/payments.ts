@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { decryptData } from './encryption'
 import { normalizeCurrency } from '../../shared/currency'
+import { sendMetaCapiEvent } from './meta-capi'
 
 // Defaults: Egypt / EGP. Override with PAYMENT_CURRENCY / PAYMENT_COUNTRY / PAYMENT_COUNTRY_CODE.
 const PAYMENT_CURRENCY = normalizeCurrency(process.env.PAYMENT_CURRENCY)
@@ -380,6 +381,15 @@ export async function confirmPayment(input: PaymentConfirmationInput): Promise<b
       titleAr: `تم تأكيد الدفع ${orderNumber}`,
       bodyEn: `tap:${chargeId}`,
       bodyAr: `tap:${chargeId}`,
+    }).catch(() => {})
+    // Purchase for online orders fires only after confirmed payment (deduped by eventId).
+    await sendMetaCapiEvent({
+      eventName: 'Purchase',
+      eventId: orderNumber,
+      email: order.customerEmail,
+      phone: order.customerPhone,
+      value: Number(amount),
+      currency,
     }).catch(() => {})
   }
 

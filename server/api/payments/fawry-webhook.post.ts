@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { safeEqual } from '../../utils/safe-compare'
 import { normalizeCurrency } from '../../../shared/currency'
 import { confirmPayment, getGatewayConfig } from '../../utils/payments'
 
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
   const expected = createHash('sha256')
     .update(`${fawryRefNumber}${merchantRefNumber}${paymentAmount}${orderAmount}${orderStatus}${secureKey}`)
     .digest('hex')
-  if (expected !== received.toLowerCase()) {
+  if (!safeEqual(expected, received.toLowerCase())) {
     throw createError({ statusCode: 403, statusMessage: 'Invalid signature' })
   }
 

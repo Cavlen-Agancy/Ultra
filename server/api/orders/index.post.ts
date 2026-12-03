@@ -127,7 +127,8 @@ export default defineEventHandler(async (event) => {
     bodyAr: `${order.customerName} · ${totalAmount} ${currency} · ${paymentMethod}`,
   })
 
-  await sendMetaCapiEvent({
+  // Online orders send Purchase only once payment is confirmed (see confirmPayment).
+  if (paymentMethod !== 'ONLINE') await sendMetaCapiEvent({
     eventName: 'Purchase',
     eventId: orderNumber,
     email: order.customerEmail,
