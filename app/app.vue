@@ -30,7 +30,7 @@ useHead(() => ({
     dir: locale.value === 'ar' ? 'rtl' : 'ltr',
   },
   link: [
-    ...(faviconHref.value ? [{ rel: 'icon', type: 'image/png', sizes: '32x32', href: faviconHref.value }] : []),
+    ...(faviconHref.value ? [{ rel: 'icon', type: 'image/png', sizes: '32x32', href: faviconHref.value }] : [{ rel: 'icon', type: 'image/png', href: '/favicon.ico' }]),
     ...(i18nHead.value.link || []),
   ],
   meta: [
