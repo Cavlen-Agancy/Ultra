@@ -3,7 +3,7 @@
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
   const origin = getRequestURL(event).origin
-  const base = (config.public.siteUrl as string) || origin
+  const base = ((config.public.siteUrl as string) || origin).replace(/\/$/, '')
 
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const iso = (d: Date) => d.toISOString().split('T')[0]

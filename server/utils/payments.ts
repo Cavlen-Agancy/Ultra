@@ -1,10 +1,11 @@
 import { createHmac } from 'node:crypto'
 import { decryptData } from './encryption'
+import { normalizeCurrency } from '../../shared/currency'
 
-// Neutral placeholders until the real payment market is configured.
-const PAYMENT_CURRENCY = (process.env.PAYMENT_CURRENCY || 'XXX').toUpperCase()
-const PAYMENT_COUNTRY = (process.env.PAYMENT_COUNTRY || 'XX').toUpperCase()
-const PAYMENT_COUNTRY_CODE = Number(process.env.PAYMENT_COUNTRY_CODE || 0)
+// Defaults: Egypt / EGP. Override with PAYMENT_CURRENCY / PAYMENT_COUNTRY / PAYMENT_COUNTRY_CODE.
+const PAYMENT_CURRENCY = normalizeCurrency(process.env.PAYMENT_CURRENCY)
+const PAYMENT_COUNTRY = (process.env.PAYMENT_COUNTRY || 'EG').toUpperCase()
+const PAYMENT_COUNTRY_CODE = Number(process.env.PAYMENT_COUNTRY_CODE || 20)
 
 // Payment gateway integration (Paymob / Fawry).
 // Credentials live ONLY in the encrypted SiteSettings.paymentGatewayCredentials
@@ -171,7 +172,7 @@ function normalizedAmount(value: unknown): string | null {
 function tapRuntimeSiteUrl(): string {
   const cfg = useRuntimeConfig().public as Record<string, string>
   const configured = (cfg?.siteUrl || process.env.NUXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
-  return configured || 'http://localhost:3000'
+  return configured || 'https://ultra.2.24.50.216.sslip.io'
 }
 
 function tapCustomerPhone(phone: string): { country_code: number, number: number } {

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { normalizeCurrency } from '../../../shared/currency'
 import { clientIp } from '../../utils/rate-limit'
 import { normalizePhone, orderCreateSchema, parseBody } from '../../utils/validate'
 
@@ -18,7 +19,7 @@ export default defineEventHandler(async (event) => {
   const paymentMethod = body.paymentMethod === 'ONLINE' ? 'ONLINE' : 'COD'
 
   const settings = await prisma.siteSettings.findFirst()
-  const currency = settings?.defaultCurrency || 'XXX'
+  const currency = normalizeCurrency(settings?.defaultCurrency)
   if (paymentMethod === 'COD' && !settings?.paymentCodEnabled) {
     throw createError({ statusCode: 400, statusMessage: 'COD payment is disabled' })
   }

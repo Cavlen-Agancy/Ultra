@@ -69,12 +69,12 @@ useHead(() => ({
         "@type": "Product",
         "name": name.value,
         "image": p.value.images.map(i => siteBase.value + i.path),
-        "description": desc.value || "",
+        "description": plainText(desc.value, 300),
         "sku": p.value.slug,
         "offers": {
           "@type": "Offer",
           "url": siteBase.value + "/p/" + p.value.slug,
-          "priceCurrency": "XXX",
+          "priceCurrency": "EGP",
           "price": String(p.value.price),
           "availability": "https://schema.org/InStock"
         }
@@ -90,11 +90,11 @@ const siteSeo = await useSiteSeo()
 useHead(() => {
   const title = name.value ? `${name.value} | ${t('brand.name')}` : t('brand.name')
   // Product-specific data first, site-wide description as fallback.
-  const description = desc.value
-    || data.value?.product.seo?.metaDescriptionEn
+  const description = plainText(data.value?.product.seo?.metaDescriptionEn, 160)
+    || plainText(desc.value, 160)
     || (locale.value === 'ar' ? siteSeo.value?.descriptionAr : siteSeo.value?.descriptionEn)
     || undefined
-  const image = cover.value || undefined
+  const image = cover.value ? (cover.value.startsWith('http') ? cover.value : `${siteBase.value}${cover.value}`) : undefined
   return {
     title,
     meta: [

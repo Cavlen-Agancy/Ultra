@@ -1,5 +1,4 @@
 User-Agent: *
 Disallow:
 
-# Replace with the real Ultra domain before launch.
-Sitemap: https://ultra.example.com/sitemap.xml
+Sitemap: https://ultra.2.24.50.216.sslip.io/sitemap.xml

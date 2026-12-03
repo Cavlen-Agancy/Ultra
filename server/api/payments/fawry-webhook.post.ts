@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { normalizeCurrency } from '../../../shared/currency'
 import { confirmPayment, getGatewayConfig } from '../../utils/payments'
 
 // Fawry payment-status notification. Verifies messageSignature =
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
     provider: 'fawry',
     chargeId: fawryRefNumber,
     amount: Number(paymentAmount || body?.orderAmount || 0),
-    currency: process.env.PAYMENT_CURRENCY || 'XXX',
+    currency: normalizeCurrency(process.env.PAYMENT_CURRENCY),
   })
   return { ok, confirmed: ok }
 })
