@@ -112,6 +112,17 @@ if wait_healthy; then
   echo "$ULTRA_IMAGE" > "$PREV_FILE"
   step "prune dangling images (dangling only, never other projects' images)"
   docker image prune -f
+  step "prune old Ultra images (keep current + previous for rollback)"
+  BEFORE="$(docker system df --format '{{.Type}} {{.Size}}' 2>/dev/null | awk '$1=="Images"{print $2}')"
+  KEEP="$ULTRA_IMAGE $PREV_IMAGE"
+  docker images --no-trunc --format '{{.Repository}}:{{.Tag}}' | grep -i '^ghcr.io/cavlen-agancy/ultra:' | while read -r img; do
+    case " $KEEP " in *" $img "*) continue;; esac
+    docker rmi "$img" >/dev/null 2>&1 && echo "removed $img" || true
+  done
+  docker image prune -f >/dev/null 2>&1 || true
+  AFTER="$(docker system df --format '{{.Type}} {{.Size}}' 2>/dev/null | awk '$1=="Images"{print $2}')"
+  echo "Docker images size: before=${BEFORE:-?} after=${AFTER:-?}"
+  df -h / | tail -1
   step "last $LOGS_LINES log lines of $APP_CONTAINER"
   compose logs --tail="$LOGS_LINES" app
   echo ""

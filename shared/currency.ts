@@ -1,8 +1,9 @@
-// One place for the store currency. Ultra sells in Egyptian pounds.
-// "XXX" (the old placeholder) and empty values are treated as the default.
+/** Store currency. The store sells in Egyptian Pounds. */
 export const DEFAULT_CURRENCY = 'EGP'
 
-export function normalizeCurrency(value: unknown): string {
+/** Map empty / placeholder ("XXX") currency values to EGP. */
+export function normalizeCurrency(value?: string | null): string {
   const v = String(value ?? '').trim().toUpperCase()
-  return v && v !== 'XXX' ? v : DEFAULT_CURRENCY
+  if (!v || v === 'XXX') return DEFAULT_CURRENCY
+  return v
 }
