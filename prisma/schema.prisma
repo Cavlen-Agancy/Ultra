@@ -12,18 +12,18 @@ datasource db {
 // ─── Admin & RBAC ──────────────────────────────────────────────
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   name         String
   passwordHash String
   title        String?
-  salary       Decimal? @db.Decimal(10, 2)
+  salary       Decimal?  @db.Decimal(10, 2)
   phone        String?
-  isSuper      Boolean  @default(false)
-  isActive     Boolean  @default(true)
+  isSuper      Boolean   @default(false)
+  isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   permissions   AdminPermission[]
   statusChanges OrderStatusHistory[]
@@ -58,8 +58,8 @@ model Category {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  products           Product[]
-  productCategories  ProductCategory[]
+  products          Product[]
+  productCategories ProductCategory[]
 
   @@index([featuredOnHomepage])
 }
@@ -78,6 +78,9 @@ model Product {
   minStock       Int      @default(5)
   categoryId     String
   isActive       Boolean  @default(true)
+  // True when the product is sold through variants (options + priced combinations).
+  // price/stock then mirror the variants ("from" price, total stock) for lists and filters.
+  hasVariants    Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -90,6 +93,8 @@ model Product {
   video      ProductVideo?
   documents  ProductDocument[]
   movements  StockMovement[]
+  options    ProductOption[]
+  variants   ProductVariant[]
 
   @@index([categoryId])
   @@index([isActive])
@@ -97,6 +102,58 @@ model Product {
   @@index([nameAr])
   @@index([nameEn])
   @@index([stock])
+}
+
+// A choice axis for one product (Storage, Color, RAM, Version...). Free per product.
+model ProductOption {
+  id        String @id @default(cuid())
+  productId String
+  nameAr    String
+  nameEn    String
+  sortOrder Int    @default(0)
+
+  product Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values  ProductOptionValue[]
+
+  @@index([productId])
+}
+
+model ProductOptionValue {
+  id        String  @id @default(cuid())
+  optionId  String
+  valueAr   String
+  valueEn   String
+  colorHex  String?
+  sortOrder Int     @default(0)
+
+  option ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@index([optionId])
+}
+
+// One purchasable combination (one value per option) with its own price, cost and stock.
+model ProductVariant {
+  id             String   @id @default(cuid())
+  productId      String
+  sku            String?
+  // Sorted option-value ids joined by "|": makes a combination unique per product.
+  comboKey       String
+  optionValueIds String[]
+  price          Decimal? @db.Decimal(10, 2)
+  compareAtPrice Decimal? @db.Decimal(10, 2)
+  costPrice      Decimal? @db.Decimal(10, 2)
+  stock          Int      @default(0)
+  isActive       Boolean  @default(true)
+  // No fixed price: the storefront shows "Ask for price" (WhatsApp) instead of add to cart.
+  priceOnRequest Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, comboKey])
+  @@index([productId])
 }
 
 model ProductImage {
@@ -155,7 +212,7 @@ model ProductSeo {
 model ProductVideo {
   id        String   @id @default(cuid())
   productId String   @unique
-  type      String   // 'youtube' | 'vimeo' | 'upload'
+  type      String // 'youtube' | 'vimeo' | 'upload'
   url       String
   createdAt DateTime @default(now())
 
@@ -180,39 +237,39 @@ model ProductDocument {
 // ─── Orders ────────────────────────────────────────────────────
 
 model Order {
-  id                 String   @id @default(cuid())
-  orderNumber        String   @unique
-  customerName       String
-  customerPhone      String
-  customerEmail      String?
-  customerAddress    String?  @db.Text
-  customerGovernorat String
-  totalAmount        Decimal  @db.Decimal(10, 2)
-  paymentMethod      String   @default("COD")
-  paymentStatus      String   @default("not_applicable") // pending | paid | failed | cancelled | expired | not_applicable
-  paymentProvider    String?
-  paymentChargeId    String?
-  paymentReference   String?
-  paymentAmount      Decimal? @db.Decimal(10, 2)
-  paymentCurrency    String?  @default("XXX")
-  paymentVerifiedAt  DateTime?
+  id                   String    @id @default(cuid())
+  orderNumber          String    @unique
+  customerName         String
+  customerPhone        String
+  customerEmail        String?
+  customerAddress      String?   @db.Text
+  customerGovernorat   String
+  totalAmount          Decimal   @db.Decimal(10, 2)
+  paymentMethod        String    @default("COD")
+  paymentStatus        String    @default("not_applicable") // pending | paid | failed | cancelled | expired | not_applicable
+  paymentProvider      String?
+  paymentChargeId      String?
+  paymentReference     String?
+  paymentAmount        Decimal?  @db.Decimal(10, 2)
+  paymentCurrency      String?   @default("XXX")
+  paymentVerifiedAt    DateTime?
   paymentFailureReason String?
-  status             String   @default("Pending")
-  stockDeducted      Boolean  @default(false)
-  refundReason       String? // 'customer_request' | 'damaged' | 'wrong_item' | 'other'
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  status               String    @default("Pending")
+  stockDeducted        Boolean   @default(false)
+  refundReason         String? // 'customer_request' | 'damaged' | 'wrong_item' | 'other'
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
   invoice       Invoice?
 
+  @@unique([paymentProvider, paymentChargeId])
   @@index([status])
   @@index([createdAt])
   @@index([customerPhone])
   @@index([paymentStatus])
   @@index([paymentChargeId])
-  @@unique([paymentProvider, paymentChargeId])
 }
 
 model OrderItem {
@@ -222,6 +279,10 @@ model OrderItem {
   productNameSnapshot  String
   productPriceSnapshot Decimal  @db.Decimal(10, 2)
   productCostSnapshot  Decimal? @db.Decimal(10, 2)
+  // Variant purchased (no FK on purpose: editing variants must never block or alter past orders).
+  variantId            String?
+  variantLabelEn       String?
+  variantLabelAr       String?
   quantity             Int
   subtotal             Decimal  @db.Decimal(10, 2)
 
@@ -238,8 +299,8 @@ model OrderStatusHistory {
   changedAt       DateTime @default(now())
   changedByUserId String?
 
-  order       Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  changedBy   AdminUser? @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy AdminUser? @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
 }
@@ -323,19 +384,19 @@ model AnnouncementItem {
 model SiteSettings {
   id Int @id @default(autoincrement())
 
-  siteNameAr String  @default("Ultra")
-  siteNameEn String  @default("Ultra")
-  taglineAr  String? @db.Text
-  taglineEn  String? @db.Text
-  logoPath   String?
-  faviconPath String?
+  siteNameAr           String  @default("Ultra")
+  siteNameEn           String  @default("Ultra")
+  taglineAr            String? @db.Text
+  taglineEn            String? @db.Text
+  logoPath             String?
+  faviconPath          String?
   // Homepage hero slideshow. Slot 1 keeps the original single-image field;
   // slots 2 and 3 complete the three-image set managed in admin settings.
   // Each slot's base field is its desktop image; the Mobile fields hold the
   // optional mobile variant.
-  heroImagePath  String?
-  heroImagePath2 String?
-  heroImagePath3 String?
+  heroImagePath        String?
+  heroImagePath2       String?
+  heroImagePath3       String?
   heroMobileImagePath  String?
   heroMobileImagePath2 String?
   heroMobileImagePath3 String?
@@ -345,9 +406,9 @@ model SiteSettings {
   primaryColor     String @default("#111111")
   accentColor      String @default("#737373")
 
-  offerEndDate       DateTime?
-  announcementActive Boolean   @default(true)
-  announcementBgColor String   @default("#737373")
+  offerEndDate        DateTime?
+  announcementActive  Boolean   @default(true)
+  announcementBgColor String    @default("#737373")
 
   bannerTextAr       String? @db.Text
   bannerTextEn       String? @db.Text
@@ -355,18 +416,18 @@ model SiteSettings {
   bannerButtonTextEn String?
   bannerButtonUrl    String?
 
-  contactPhone1     String?
-  contactPhone2     String?
-  contactWhatsapp   String?
-  contactEmail      String?
-  contactAddressAr  String? @db.Text
-  contactAddressEn  String? @db.Text
-  socialFacebook    String?
-  socialInstagram   String?
-  socialTiktok      String?
-  socialYoutube     String?
-  socialLinkedin    String?
-  socialX           String?
+  contactPhone1      String?
+  contactPhone2      String?
+  contactWhatsapp    String?
+  contactEmail       String?
+  contactAddressAr   String? @db.Text
+  contactAddressEn   String? @db.Text
+  socialFacebook     String?
+  socialInstagram    String?
+  socialTiktok       String?
+  socialYoutube      String?
+  socialLinkedin     String?
+  socialX            String?
   googleMapsEmbedUrl String? @db.Text
 
   seoMetaTitleTemplateAr String?
@@ -380,9 +441,9 @@ model SiteSettings {
   defaultCurrency String @default("XXX")
   productsPerPage Int    @default(16)
 
-  vatRate         Int     @default(0)
+  vatRate          Int     @default(0)
   pricesIncludeVat Boolean @default(false)
-  vatNumber       String?
+  vatNumber        String?
 
   tickerTextAr String? @db.Text
   tickerTextEn String? @db.Text
@@ -391,18 +452,18 @@ model SiteSettings {
 
   // Meta (Facebook) Pixel + Conversions API — access token stored AES-256-GCM
   // encrypted, mirroring paymentGatewayCredentials. Never returned raw.
-  metaPixelId      String?
-  metaCapiToken    String? @db.Text
+  metaPixelId       String?
+  metaCapiToken     String? @db.Text
   metaTestEventCode String?
-  metaEnabled      Boolean @default(false)
+  metaEnabled       Boolean @default(false)
 
-  invoiceSequenceNext Int       @default(1)
+  invoiceSequenceNext Int @default(1)
 
-  paymentCodEnabled           Boolean @default(true)
-  paymentOnlineEnabled        Boolean @default(false)
-  paymentGatewayName          String?
-  paymentGatewayMode          String?
-  paymentGatewayCredentials   String? @db.Text // AES-256-GCM encrypted JSON, never returned raw
+  paymentCodEnabled         Boolean @default(true)
+  paymentOnlineEnabled      Boolean @default(false)
+  paymentGatewayName        String?
+  paymentGatewayMode        String?
+  paymentGatewayCredentials String? @db.Text // AES-256-GCM encrypted JSON, never returned raw
 
   updatedAt DateTime @updatedAt
 }
@@ -427,25 +488,25 @@ model AuditLog {
 // ─── Invoices ────────────────────────────────────────────────────
 
 model Invoice {
-  id                String   @id @default(cuid())
-  invoiceNumber     String   @unique
-  customerName      String
-  customerPhone     String
+  id                 String   @id @default(cuid())
+  invoiceNumber      String   @unique
+  customerName       String
+  customerPhone      String
   customerGovernorat String?
-  customerAddress   String?  @db.Text
-  notes             String?  @db.Text
-  paymentMethod     String   @default("COD")
-  status            String   @default("Pending") // Paid | Pending | Cancelled
-  subtotalAmount    Decimal  @default(0) @db.Decimal(10, 2)
-  taxAmount         Decimal  @default(0) @db.Decimal(10, 2)
-  totalAmount       Decimal  @default(0) @db.Decimal(10, 2)
-  type              String   @default("manual") // order | manual
-  orderId           String?  @unique
-  order             Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  createdById       String?
-  createdByName     String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  customerAddress    String?  @db.Text
+  notes              String?  @db.Text
+  paymentMethod      String   @default("COD")
+  status             String   @default("Pending") // Paid | Pending | Cancelled
+  subtotalAmount     Decimal  @default(0) @db.Decimal(10, 2)
+  taxAmount          Decimal  @default(0) @db.Decimal(10, 2)
+  totalAmount        Decimal  @default(0) @db.Decimal(10, 2)
+  type               String   @default("manual") // order | manual
+  orderId            String?  @unique
+  order              Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdById        String?
+  createdByName      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   items InvoiceItem[]
 
@@ -506,7 +567,7 @@ model Expense {
 model CustomerAccessToken {
   id           String   @id @default(cuid())
   tokenHash    String   @unique
-  resourceType String   // 'order'
+  resourceType String // 'order'
   resourceId   String
   expiresAt    DateTime
   createdAt    DateTime @default(now())
@@ -514,5 +575,3 @@ model CustomerAccessToken {
   @@index([resourceType, resourceId])
   @@index([expiresAt])
 }
-
-

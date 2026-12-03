@@ -45,6 +45,13 @@ export default defineEventHandler(async (event) => {
 
   const changes: string[] = []
   const data: Record<string, unknown> = {}
+  // With variants, price/stock/cost mirror the variants and are managed through them.
+  if (existing.hasVariants) {
+    delete body.price
+    delete body.compareAtPrice
+    delete body.costPrice
+    delete body.stock
+  }
   if (body.nameAr !== undefined && String(body.nameAr).trim() !== existing.nameAr) {
     data.nameAr = String(body.nameAr).trim()
     changes.push('عدّل الاسم')

@@ -11,6 +11,8 @@ export default defineEventHandler(async (event) => {
       seo: true,
       video: true,
       documents: { orderBy: { sortOrder: 'asc' } },
+      options: { orderBy: { sortOrder: 'asc' }, include: { values: { orderBy: { sortOrder: 'asc' } } } },
+      variants: { orderBy: { sortOrder: 'asc' } },
     },
   })
   if (!product) throw createError({ statusCode: 404, statusMessage: 'Product not found' })
