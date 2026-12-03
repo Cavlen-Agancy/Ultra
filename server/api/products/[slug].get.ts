@@ -31,8 +31,10 @@ export default defineEventHandler(async (event) => {
   const sharedCategory = Array.isArray(product.categories) && product.categories.length > 0
     ? (product.categories[0] as any).category
     : product.category
+  // Internal fields (purchase cost, reorder threshold) must never reach the public API.
+  const { costPrice: _cost, minStock: _min, ...publicProduct } = product
   const productResponse = {
-    ...product,
+    ...publicProduct,
     category: sharedCategory,
   }
 
