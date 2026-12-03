@@ -79,7 +79,8 @@ echo "Backup saved: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 ls -1t "$BACKUP_DIR"/ultra-*.dump 2>/dev/null | tail -n +15 | xargs -r rm -f
 
 step "uploads backup (tar of the storage volume, read-only; non-fatal)"
-FILES_KEEP=7
+FILES_KEEP=14
+MAX_VOLUME_KB="${MAX_VOLUME_KB:-2097152}"  # 2GB: bigger volumes are skipped with a warning, never surprise the disk
 backup_volume() {
   # backup_volume MOUNT_DEST LABEL
   local dest="$1" label="$2" vol out avail_kb need_kb
@@ -87,6 +88,10 @@ backup_volume() {
   [ -n "$vol" ] || { echo "no volume mounted at $dest, skipping $label"; return 0; }
   need_kb="$(docker run --rm --entrypoint du -v "$vol":/s:ro "$ULTRA_IMAGE" -sk /s 2>/dev/null | cut -f1 || true)"
   avail_kb="$(df -Pk "$BACKUP_DIR" | awk 'NR==2{print $4}')"
+  echo "$label volume size: ${need_kb:-unknown}KB"
+  if [ -n "$need_kb" ] && [ "$need_kb" -gt "$MAX_VOLUME_KB" ]; then
+    echo "WARNING: $label volume is larger than ${MAX_VOLUME_KB}KB, backup skipped. Tell the owner."; return 0
+  fi
   if [ -n "$need_kb" ] && [ -n "$avail_kb" ] && [ "$((need_kb * 3))" -gt "$avail_kb" ]; then
     echo "WARNING: not enough free disk for $label backup (need ~${need_kb}KB x3, have ${avail_kb}KB). Skipped."; return 0
   fi
