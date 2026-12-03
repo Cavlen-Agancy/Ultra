@@ -3,6 +3,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  nitro: {
+    // Pre-compress static assets (gzip + brotli) at build time; served with Content-Encoding.
+    compressPublicAssets: { gzip: true, brotli: true },
+  },
+
   routeRules: {
     '/**': {
       headers: {
