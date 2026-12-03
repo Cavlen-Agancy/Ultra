@@ -78,6 +78,29 @@ echo "Backup saved: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 # keep the 14 newest backups
 ls -1t "$BACKUP_DIR"/ultra-*.dump 2>/dev/null | tail -n +15 | xargs -r rm -f
 
+step "uploads backup (tar of the storage volume, read-only; non-fatal)"
+FILES_KEEP=7
+backup_volume() {
+  # backup_volume MOUNT_DEST LABEL
+  local dest="$1" label="$2" vol out avail_kb need_kb
+  vol="$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$dest\"}}{{.Name}}{{end}}{{end}}" "$APP_CONTAINER" 2>/dev/null || true)"
+  [ -n "$vol" ] || { echo "no volume mounted at $dest, skipping $label"; return 0; }
+  need_kb="$(docker run --rm --entrypoint du -v "$vol":/s:ro "$ULTRA_IMAGE" -sk /s 2>/dev/null | cut -f1 || true)"
+  avail_kb="$(df -Pk "$BACKUP_DIR" | awk 'NR==2{print $4}')"
+  if [ -n "$need_kb" ] && [ -n "$avail_kb" ] && [ "$((need_kb * 3))" -gt "$avail_kb" ]; then
+    echo "WARNING: not enough free disk for $label backup (need ~${need_kb}KB x3, have ${avail_kb}KB). Skipped."; return 0
+  fi
+  out="$BACKUP_DIR/ultra-$label-$(date +%Y%m%d-%H%M%S).tar.gz"
+  if docker run --rm --entrypoint tar -v "$vol":/s:ro "$ULTRA_IMAGE" -czf - -C /s --exclude=./.cache . > "$out" 2>/dev/null && [ -s "$out" ]; then
+    echo "Backup saved: $out ($(du -h "$out" | cut -f1))"
+  else
+    rm -f "$out"; echo "WARNING: $label backup failed (deploy continues; database backup is already safe)."
+  fi
+  ls -1t "$BACKUP_DIR"/ultra-"$label"-*.tar.gz 2>/dev/null | tail -n +$((FILES_KEEP + 1)) | xargs -r rm -f
+}
+backup_volume /app/storage storage
+backup_volume /app/public/uploads uploads
+
 step "ensure external network 'proxy' exists"
 docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
 
