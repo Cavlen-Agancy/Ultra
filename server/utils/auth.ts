@@ -22,7 +22,10 @@ function isHttpsRequest(event: H3Event): boolean {
   )
 }
 
-function sessionConfig(event: H3Event) {
+const SESSION_REMEMBER_SECONDS = 60 * 60 * 24 * 30 // "Remember me": 30 days
+const SESSION_DEFAULT_SECONDS = 60 * 60 * 24 // without it: browser-session cookie, hard cap 24h
+
+function sessionConfig(event: H3Event, remember = false) {
   const config = useRuntimeConfig(event)
   const password = config.sessionPassword as string | undefined
   if (!password || password.length < 32) {
@@ -32,12 +35,16 @@ function sessionConfig(event: H3Event) {
   return {
     name: 'ultra_admin_session',
     password,
-    maxAge: 60 * 60 * 24 * 7, // 7 days (sets iron-seal TTL and cookie expires)
+    // Seal/read TTL is the longest allowed lifetime; the 24h cap for sessions
+    // without "remember me" is enforced in getSessionUser from loginAt.
+    maxAge: SESSION_REMEMBER_SECONDS,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production' && isHttps,
       sameSite: 'lax' as const,
-      maxAge: 60 * 60 * 24 * 7, // 7 days (sets cookie Max-Age)
+      // "Remember me": persistent cookie. Otherwise a browser-session cookie (no expiry).
+      maxAge: remember ? SESSION_REMEMBER_SECONDS : undefined,
+      expires: remember ? new Date(Date.now() + SESSION_REMEMBER_SECONDS * 1000) : undefined,
       path: '/',
     },
   }
@@ -46,6 +53,12 @@ function sessionConfig(event: H3Event) {
 export async function getSessionUser(event: H3Event): Promise<SessionUser | null> {
   const session = await useSession<SessionUser>(event, sessionConfig(event))
   if (!session.data.userId) return null
+  // Sessions created without "remember me" last at most 24h (older sessions have no loginAt and are left alone).
+  const d = session.data as Record<string, unknown>
+  if (d.remember === false && typeof d.loginAt === 'number' && Date.now() - d.loginAt > SESSION_DEFAULT_SECONDS * 1000) {
+    await clearSession(event, sessionConfig(event))
+    return null
+  }
   // Re-validate against DB on every authenticated request: deactivated users
   // lose access immediately even before their cookie expires.
   const user = await prisma.adminUser.findUnique({
@@ -83,9 +96,9 @@ export async function requirePermission(event: H3Event, permission: string): Pro
   return user
 }
 
-export async function createSession(event: H3Event, user: SessionUser): Promise<void> {
-  const session = await useSession<SessionUser>(event, sessionConfig(event))
-  await session.update(user)
+export async function createSession(event: H3Event, user: SessionUser, remember = false): Promise<void> {
+  const session = await useSession<SessionUser>(event, sessionConfig(event, remember))
+  await session.update({ ...user, remember, loginAt: Date.now() } as any)
 }
 
 export async function destroySession(event: H3Event): Promise<void> {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Globe, Lock, Mail, Moon, Sun } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Globe, Lock, Mail, Moon, Sun } from 'lucide-vue-next'
 
 const { t, locale, setLocale } = useI18n()
 const localePath = useLocalePath()
@@ -7,6 +7,8 @@ const colorMode = useColorMode()
 
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
+const remember = ref(false)
 const pending = ref(false)
 const errorMessage = ref('')
 
@@ -27,7 +29,7 @@ async function login() {
   try {
     await $fetch('/api/admin/auth/login', {
       method: 'POST',
-      body: { email: email.value, password: password.value },
+      body: { email: email.value, password: password.value, remember: remember.value },
     })
     await clearNuxtData('admin-session')
     await refreshNuxtData('admin-session')
@@ -144,14 +146,30 @@ useHead({ bodyAttrs: { class: 'admin-shell' } })
               <Lock class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
               <input
                 v-model="password"
-                type="password"
+                :type="showPassword ? 'text' : 'password'"
                 required
                 autocomplete="current-password"
                 placeholder="••••••••"
-                class="h-10 w-full rounded-md border bg-surface ps-9 pe-3 text-xs text-text transition-colors placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:text-text dark:focus:border-primary"
+                class="h-10 w-full rounded-md border bg-surface ps-9 pe-10 text-xs text-text transition-colors placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:text-text dark:focus:border-primary"
                 :style="{ borderColor: 'var(--color-border)' }"
               />
+              <button
+                type="button"
+                class="absolute end-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                :aria-label="showPassword ? (locale === 'ar' ? 'إخفاء كلمة المرور' : 'Hide password') : (locale === 'ar' ? 'إظهار كلمة المرور' : 'Show password')"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
+                <Eye v-else class="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
+          </label>
+
+          <!-- Remember me -->
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-text">
+            <input v-model="remember" type="checkbox" class="h-4 w-4 rounded border accent-primary" />
+            <span>{{ locale === 'ar' ? 'تذكرني (30 يوم على هذا الجهاز)' : 'Remember me (30 days on this device)' }}</span>
           </label>
         </div>
 
