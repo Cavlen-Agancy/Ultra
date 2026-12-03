@@ -13,6 +13,8 @@ const {
     contactPhone1: '',
     contactPhone2: '',
     contactWhatsapp: '',
+    whatsappAskMessageAr: '',
+    whatsappAskMessageEn: '',
     contactEmail: '',
     contactAddressAr: '',
     contactAddressEn: '',
@@ -57,6 +59,15 @@ const missingAddressAr = computed(() => !!form.contactAddressEn.trim() && !form.
         <label class="block">
           <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رقم واتساب' : 'WhatsApp Number' }}</span>
           <input v-model="form.contactWhatsapp" type="text" placeholder="Phone number" dir="ltr" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
+        </label>
+        <label class="block sm:col-span-2">
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رسالة واتساب "اسأل عن السعر" (عربي)' : 'WhatsApp "Ask for price" message (Arabic)' }}</span>
+          <textarea v-model="form.whatsappAskMessageAr" rows="2" maxlength="500" placeholder="مرحباً، أريد معرفة سعر {product} ({variant}) {url}" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
+          <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'المتغيرات: {product} اسم المنتج، {variant} التركيبة، {url} رابط المنتج. اتركها فارغة للنص الافتراضي.' : 'Placeholders: {product}, {variant}, {url}. Leave empty for the default text.' }}</span>
+        </label>
+        <label class="block sm:col-span-2">
+          <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'رسالة واتساب "اسأل عن السعر" (إنجليزي)' : 'WhatsApp "Ask for price" message (English)' }}</span>
+          <textarea v-model="form.whatsappAskMessageEn" rows="2" maxlength="500" placeholder="Hi, I'd like to know the price of {product} ({variant}) {url}" dir="ltr" :class="settingsInputCls" :style="{ borderColor: 'var(--color-border)' }" />
         </label>
         <label class="block">
           <span class="mb-1.5 block text-xs font-semibold text-text">{{ locale === 'ar' ? 'البريد الرسمي' : 'Official Email' }}</span>

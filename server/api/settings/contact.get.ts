@@ -8,6 +8,8 @@ export default defineCachedEventHandler(async () => {
     contactPhone1: settings.contactPhone1,
     contactPhone2: settings.contactPhone2,
     contactWhatsapp: settings.contactWhatsapp,
+    whatsappAskMessageAr: settings.whatsappAskMessageAr,
+    whatsappAskMessageEn: settings.whatsappAskMessageEn,
     contactEmail: settings.contactEmail,
     contactAddressAr: settings.contactAddressAr,
     contactAddressEn: settings.contactAddressEn,
