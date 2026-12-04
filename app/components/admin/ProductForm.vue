@@ -98,6 +98,20 @@ const { data: catData } = await useAsyncData('product-form-categories', () =>
 )
 
 const step = ref(1)
+
+// Deep link from the create-flow variants CTA: /admin/products/new?step=2 or edit?step=2#variants
+const route = useRoute()
+const linkedStep = Number(route.query.step)
+if (Number.isInteger(linkedStep) && linkedStep >= 1 && linkedStep <= 5) {
+  step.value = linkedStep
+}
+onMounted(() => {
+  if (route.hash === '#variants') {
+    nextTick(() => {
+      document.getElementById('variants')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  }
+})
 const error = ref('')
 const stepErrors = ref<Record<number, string>>({})
 const saving = ref(false)
@@ -455,8 +469,13 @@ function removeDocument(index: number) {
   localDocuments.value.splice(index, 1)
 }
 
+// Save, then land on the edit page's Pricing tab at the variants section.
+function saveAndOpenVariants() {
+  return saveAll({ after: 'variants' })
+}
+
 // Single Save Handler: Submits Core Product + Uploads Media in One Unified Flow
-async function saveAll() {
+async function saveAll(options?: { after?: 'variants' }) {
   if (saving.value) return
   if (!validateAll()) return
 
@@ -553,7 +572,9 @@ async function saveAll() {
       locale.value === 'ar' ? `تم حفظ كافة بيانات ومواصفات المنتج "${form.nameAr || form.nameEn}".` : `All data and media for "${form.nameEn || form.nameAr}" have been saved.`,
     )
 
-    await navigateTo(localePath('/admin/products'))
+    await navigateTo(options?.after === 'variants'
+      ? localePath(`/admin/products/${productId}/edit?step=2#variants`)
+      : localePath('/admin/products'))
   }
   catch (e: any) {
     const msg = e?.data?.message || (locale.value === 'ar' ? 'حدث خطأ أثناء حفظ المنتج.' : 'Failed to save product.')
@@ -815,6 +836,44 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
         </label>
       </div>
 
+      <!-- Options & variants: per-variant price / cost / stock (above inventory so it is visible) -->
+      <div id="variants" class="mt-6 border-t pt-5" :style="{ borderColor: 'var(--color-border)' }">
+        <AdminVariantsEditor
+          v-if="isEditMode && props.existing"
+          :product-id="props.existing.id"
+          :initial-options="props.existing.options || []"
+          :initial-variants="props.existing.variants || []"
+          @saved="refreshNuxtData()"
+        />
+        <div v-else class="rounded-md border-2 border-dashed p-5" :style="{ borderColor: 'var(--color-primary)' }">
+          <div class="flex items-start gap-3">
+            <span class="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Layers class="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-heading text-sm font-bold text-text">
+                {{ locale === 'ar' ? 'الخيارات والتركيبات (مساحة، لون، رامات...)' : 'Options & variants (storage, color, RAM...)' }}
+              </h3>
+              <p class="mt-1 text-xs text-muted">
+                {{ locale === 'ar' ? 'التركيبات بتتضاف بعد أول حفظ للمنتج. بعدها تحدد لكل تركيبة سعر وتكلفة ومخزون لوحدها، وأسعار التركيبات بتحل محل سعر المنتج الأساسي.' : 'Variants are added after the product is saved for the first time. Then each combination gets its own price, cost and stock, and variant prices replace the product price above.' }}
+              </p>
+              <button
+                type="button"
+                class="mt-3 inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary/90 disabled:opacity-60"
+                :disabled="saving"
+                @click="saveAndOpenVariants"
+              >
+                <Save class="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{{ saving ? (locale === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (locale === 'ar' ? 'احفظ المنتج وافتح التركيبات' : 'Save product and open variants') }}</span>
+              </button>
+              <p class="mt-2 text-[11px] text-muted">
+                {{ locale === 'ar' ? 'هيحفظ بيانات كل التابات ويفتح صفحة التعديل على تاب التسعير عند قسم التركيبات.' : 'Saves every tab, then opens the edit page on the Pricing tab at the variants section.' }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Inventory: purchase cost + stock levels (internal only) -->
       <div class="mt-6 border-t pt-5" :style="{ borderColor: 'var(--color-border)' }">
         <h3 class="mb-1 font-heading text-sm font-bold text-text">
@@ -858,17 +917,6 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
           </label>
         </div>
       </div>
-    
-      <AdminVariantsEditor
-        v-if="isEditMode && props.existing"
-        :product-id="props.existing.id"
-        :initial-options="props.existing.options || []"
-        :initial-variants="props.existing.variants || []"
-        @saved="refreshNuxtData()"
-      />
-      <p v-else class="mt-6 text-xs text-muted">
-        {{ locale === 'ar' ? 'احفظ المنتج أولاً ثم عدّله لإضافة الخيارات والتركيبات (مساحة، لون، رامات...).' : 'Save the product first, then edit it to add options and variants (storage, color, RAM...).' }}
-      </p>
     </div>
 
     <!-- Step 3: Attributes & Specifications -->
