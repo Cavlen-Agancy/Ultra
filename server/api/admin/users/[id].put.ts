@@ -1,4 +1,5 @@
 import { isKnownPermission } from '../../../../shared/permissions'
+import { invalidateSessionUserCache } from '../../../utils/auth'
 
 interface UpdateUserBody {
   name?: unknown
@@ -91,6 +92,9 @@ export default defineEventHandler(async (event) => {
       permissions: { select: { permission: true } },
     },
   })
+
+  // Any change (permissions, active state) must drop the cached session user.
+  invalidateSessionUserCache(id)
 
   // Security-audit notification — only for permission or active-state changes.
   const oldPerms = target.permissions.map(p => p.permission).sort().join(',')
