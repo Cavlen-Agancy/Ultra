@@ -300,11 +300,11 @@ const bd = { borderColor: 'var(--color-border)' }
     <div v-if="rows.length" class="mt-5">
       <div class="mb-3 flex flex-wrap items-center gap-2 rounded-md border p-2.5" :style="bd">
         <span class="text-xs font-semibold text-text">{{ tr('تعديل جماعي:', 'Bulk edit:') }}</span>
-        <select v-model="bulk.valueId" :class="[inputCls, '!w-auto']" :style="bd">
+        <select v-model="bulk.valueId" :class="[inputCls, '!w-56']" :style="bd">
           <option value="">{{ tr('كل التركيبات', 'All combinations') }}</option>
           <option v-for="v in allValues" :key="v.id" :value="v.id">{{ v.label }}</option>
         </select>
-        <select v-model="bulk.field" :class="[inputCls, '!w-auto']" :style="bd">
+        <select v-model="bulk.field" :class="[inputCls, '!w-40']" :style="bd">
           <option value="price">{{ tr('السعر', 'Price') }}</option>
           <option value="compareAtPrice">{{ tr('سعر قبل الخصم', 'Compare-at') }}</option>
           <option value="costPrice">{{ tr('سعر الشراء', 'Cost') }}</option>
