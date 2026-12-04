@@ -1,10 +1,16 @@
+// Re-verify the session on client navigation at most once a minute instead of on
+// every navigation: each re-check is a full API round trip and it blocks the
+// page's own data requests behind it.
+const SESSION_RECHECK_MS = 60_000
+let lastVerifiedAt = 0
+
 export default defineNuxtRouteMiddleware(async (to) => {
   const localePath = useLocalePath()
   const { data, error, refresh } = await useAdminSession()
 
-  // On client-side navigation between admin pages, re-verify session to catch deactivations immediately
-  if (import.meta.client) {
+  if (import.meta.client && Date.now() - lastVerifiedAt > SESSION_RECHECK_MS) {
     await refresh()
+    lastVerifiedAt = Date.now()
   }
 
   if (error.value || !data.value?.user) {

@@ -50,6 +50,18 @@ function sessionConfig(event: H3Event, remember = false) {
   }
 }
 
+// Short-lived per-user cache so authenticated requests do not hit the database
+// on every call (every admin page fires several API requests). A deactivated or
+// edited user is reflected within SESSION_USER_CACHE_TTL_MS, or immediately when
+// the user route calls invalidateSessionUserCache().
+const SESSION_USER_CACHE_TTL_MS = 60_000
+const sessionUserCache = new Map<string, { user: SessionUser, expiresAt: number }>()
+
+export function invalidateSessionUserCache(userId?: string): void {
+  if (userId) sessionUserCache.delete(userId)
+  else sessionUserCache.clear()
+}
+
 export async function getSessionUser(event: H3Event): Promise<SessionUser | null> {
   const session = await useSession<SessionUser>(event, sessionConfig(event))
   if (!session.data.userId) return null
@@ -59,17 +71,22 @@ export async function getSessionUser(event: H3Event): Promise<SessionUser | null
     await clearSession(event, sessionConfig(event))
     return null
   }
-  // Re-validate against DB on every authenticated request: deactivated users
-  // lose access immediately even before their cookie expires.
+
+  const cached = sessionUserCache.get(session.data.userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.user
+
+  // Re-validate against DB (cached for a minute): deactivated users lose access
+  // shortly after the change even before their cookie expires.
   const user = await prisma.adminUser.findUnique({
     where: { id: session.data.userId },
     include: { permissions: true },
   })
   if (!user || !user.isActive) {
+    sessionUserCache.delete(session.data.userId)
     await clearSession(event, sessionConfig(event))
     return null
   }
-  return {
+  const resolved: SessionUser = {
     userId: user.id,
     email: user.email,
     name: user.name,
@@ -78,6 +95,9 @@ export async function getSessionUser(event: H3Event): Promise<SessionUser | null
       ? [...ALL_PERMISSIONS]
       : user.permissions.map(p => p.permission),
   }
+  if (sessionUserCache.size > 500) sessionUserCache.clear()
+  sessionUserCache.set(user.id, { user: resolved, expiresAt: Date.now() + SESSION_USER_CACHE_TTL_MS })
+  return resolved
 }
 
 export async function requireAuth(event: H3Event): Promise<SessionUser> {

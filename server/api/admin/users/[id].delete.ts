@@ -1,3 +1,4 @@
+import { invalidateSessionUserCache } from '../../../utils/auth'
 export default defineEventHandler(async (event) => {
   const actor = await requirePermission(event, 'users.manage')
   const id = getRouterParam(event, 'id')
@@ -13,5 +14,6 @@ export default defineEventHandler(async (event) => {
   }
 
   await prisma.adminUser.delete({ where: { id } })
+  invalidateSessionUserCache(id)
   return { ok: true }
 })
