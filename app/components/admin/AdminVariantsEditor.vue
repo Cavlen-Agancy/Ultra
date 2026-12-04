@@ -59,10 +59,10 @@ function removeOption(id: string) {
 }
 function addValue(o: Opt) {
   const d = draftValues[o.id] || { ar: '', en: '' }
-  const en = d.en.trim() || d.ar.trim()
+  const en = d.en.trim()
   const arv = d.ar.trim() || d.en.trim()
-  if (!en) return
-  if (o.values.some(v => v.valueEn.toLowerCase() === en.toLowerCase())) return
+  if (!arv) return
+  if (o.values.some(v => v.valueAr.trim().toLowerCase() === arv.toLowerCase() || (en && v.valueEn.trim().toLowerCase() === en.toLowerCase()))) return
   o.values.push({ id: newId(), valueAr: arv, valueEn: en, colorHex: null })
   draftValues[o.id] = { ar: '', en: '' }
 }
@@ -83,6 +83,15 @@ function rowLabel(r: Row) {
 }
 
 const comboCount = computed(() => options.value.reduce((n, o) => n * Math.max(o.values.length, 0), options.value.length ? 1 : 0))
+
+// Guided flow state: step 3 stays disabled (with a reason) until every option is named and has values.
+const canGenerate = computed(() => options.value.length > 0
+  && options.value.every(o => (o.nameAr.trim() || o.nameEn.trim()) && o.values.length > 0))
+const generateHint = computed(() => {
+  if (!options.value.length) return tr('ابدأ بإضافة خيار فوق (مثال: السعة).', 'Start by adding an option above (e.g. Storage).')
+  if (!canGenerate.value) return tr('كل خيار محتاج اسم وقيمة واحدة على الأقل قبل التوليد.', 'Every option needs a name and at least one value before generating.')
+  return tr(`هيتولد ${comboCount.value} تركيبة من ${options.value.length} خيار.`, `${comboCount.value} combinations will be generated from ${options.value.length} options.`)
+})
 
 function generate() {
   const opts = options.value.filter(o => o.values.length)
@@ -143,7 +152,7 @@ async function save() {
           id: o.id,
           nameAr: o.nameAr.trim() || o.nameEn.trim(),
           nameEn: o.nameEn.trim() || o.nameAr.trim(),
-          values: o.values.map(v => ({ id: v.id, valueAr: v.valueAr, valueEn: v.valueEn, colorHex: v.colorHex || null })),
+          values: o.values.map(v => ({ id: v.id, valueAr: v.valueAr, valueEn: v.valueEn.trim() || v.valueAr, colorHex: v.colorHex || null })),
         })),
         variants: rows.value.map(r => ({
           id: r.id,
@@ -176,59 +185,126 @@ const bd = { borderColor: 'var(--color-border)' }
 
 <template>
   <div class="mt-8 rounded-md border bg-surface p-5 shadow-xs" :style="bd">
-    <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
-      <h3 class="font-heading text-base font-bold text-text">{{ tr('الخيارات والتركيبات (Variants)', 'Options & variants') }}</h3>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 class="font-heading text-base font-bold text-text">{{ tr('الخيارات والتركيبات', 'Options & variants') }}</h3>
+        <p class="mt-1 text-xs text-muted">
+          {{ tr('التركيبة هي نسخة من نفس المنتج باختلاف السعر أو المخزون، زي: آيفون 256 جيجا أسود.', 'A variant is the same product with a different price or stock, e.g. iPhone 256GB Black.') }}
+        </p>
+      </div>
       <button type="button" class="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white disabled:opacity-50" :disabled="saving || !dirty" @click="save">
         {{ saving ? tr('جاري الحفظ…', 'Saving…') : tr('حفظ التركيبات', 'Save variants') }}
       </button>
     </div>
-    <p class="mb-4 text-xs text-muted">
-      {{ tr('أضف خيارات (مساحة، لون، رامات، Version...) ثم ولّد التركيبات وحدد سعر ومخزون كل تركيبة. عند وجود تركيبات، تُستخدم أسعارها بدل سعر المنتج أعلاه.', 'Add options (storage, color, RAM, version...), generate the combinations, then set each combination\'s price and stock. When variants exist their prices replace the product price above.') }}
-    </p>
 
-    <div class="space-y-3">
-      <div v-for="o in options" :key="o.id" class="rounded-md border p-3" :style="bd">
-        <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <input v-model="o.nameEn" :class="inputCls" :style="bd" :placeholder="tr('اسم الخيار (إنجليزي) مثل Storage', 'Option name (EN) e.g. Storage')" dir="ltr">
-          <input v-model="o.nameAr" :class="inputCls" :style="bd" :placeholder="tr('اسم الخيار (عربي) مثل السعة', 'Option name (AR) e.g. السعة')" dir="rtl">
-          <button type="button" class="inline-flex h-9 items-center justify-center rounded-md px-3 text-error hover:bg-error/10" :aria-label="tr('حذف الخيار', 'Remove option')" @click="removeOption(o.id)">
-            <Trash2 class="h-4 w-4" aria-hidden="true" />
-          </button>
+    <details class="mt-4">
+      <summary class="inline-flex cursor-pointer select-none items-center gap-1 text-xs font-bold text-primary">{{ tr('شوف مثال (منتج جاهز)', 'See an example') }}</summary>
+      <div class="mt-2 space-y-2 rounded-md border bg-border/10 p-3 text-[11px] text-muted" :style="bd">
+        <p><span class="font-semibold text-text">{{ tr('خيار ١: السعة', 'Option 1: Storage') }}</span> ← 128 جيجا، 256 جيجا</p>
+        <p><span class="font-semibold text-text">{{ tr('خيار ٢: اللون', 'Option 2: Color') }}</span> ← أسود، أبيض</p>
+        <div class="overflow-x-auto rounded-md border" :style="bd">
+          <table class="w-full min-w-[520px] text-[11px]">
+            <thead>
+              <tr class="bg-border/20 text-muted">
+                <th class="px-2 py-1.5 text-start">{{ tr('التركيبة', 'Combination') }}</th>
+                <th class="px-2 py-1.5 text-start">{{ tr('السعر', 'Price') }}</th>
+                <th class="px-2 py-1.5 text-start">{{ tr('المخزون', 'Stock') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="border-t" :style="bd"><td class="px-2 py-1.5">256 جيجا / أسود</td><td class="px-2 py-1.5">45,000</td><td class="px-2 py-1.5">3</td></tr>
+              <tr class="border-t" :style="bd"><td class="px-2 py-1.5">256 جيجا / أبيض</td><td class="px-2 py-1.5">45,000</td><td class="px-2 py-1.5">1</td></tr>
+              <tr class="border-t" :style="bd"><td class="px-2 py-1.5">128 جيجا / أسود</td><td class="px-2 py-1.5">39,000</td><td class="px-2 py-1.5">0</td></tr>
+              <tr class="border-t" :style="bd"><td class="px-2 py-1.5">128 جيجا / أبيض</td><td class="px-2 py-1.5">39,000</td><td class="px-2 py-1.5">2</td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="mt-2 flex flex-wrap gap-2">
-          <span v-for="v in o.values" :key="v.id" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs" :style="bd">
-            <input v-model="v.colorHex" type="color" class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0" :aria-label="tr('لون', 'Color')">
-            {{ ar ? v.valueAr : v.valueEn }}
-            <button type="button" class="text-error" :aria-label="tr('حذف القيمة', 'Remove value')" @click="removeValue(o, v.id)">×</button>
+        <p>{{ tr('كل صف بيتحفظ لوحده، وسعر التركيبة بيحل محل سعر المنتج الأساسي.', 'Each row is saved separately and its price replaces the base product price.') }}</p>
+      </div>
+    </details>
+
+    <div class="mt-5 space-y-4">
+      <div v-for="(o, idx) in options" :key="o.id" class="rounded-md border p-4" :style="bd">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-2">
+            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white">{{ idx + 1 }}</span>
+            <span class="text-xs font-bold text-text">{{ tr(`الخيار ${idx + 1}`, `Option ${idx + 1}`) }}</span>
           </span>
-        </div>
-        <div class="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <input v-model="(draftValues[o.id] ||= { ar: '', en: '' }).en" :class="inputCls" :style="bd" :placeholder="tr('قيمة (إنجليزي) مثل 256GB', 'Value (EN) e.g. 256GB')" dir="ltr" @keydown.enter.prevent="addValue(o)">
-          <input v-model="(draftValues[o.id] ||= { ar: '', en: '' }).ar" :class="inputCls" :style="bd" :placeholder="tr('قيمة (عربي) مثل 256 جيجا', 'Value (AR) e.g. 256 جيجا')" dir="rtl" @keydown.enter.prevent="addValue(o)">
-          <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-semibold" :style="bd" @click="addValue(o)">
-            <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr('إضافة قيمة', 'Add value') }}
+          <button type="button" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-error hover:bg-error/10" @click="removeOption(o.id)">
+            <Trash2 class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr('حذف الخيار', 'Remove option') }}
           </button>
+        </div>
+
+        <div class="mt-3">
+          <label class="block text-[11px] font-semibold text-text">{{ tr('١) اسم الخيار', '1) Option name') }}</label>
+          <div class="mt-1.5 grid gap-2 sm:grid-cols-2">
+            <input v-model="o.nameAr" :class="inputCls" :style="bd" dir="rtl" :placeholder="tr('مثال: السعة', 'e.g. Storage')">
+            <input v-model="o.nameEn" :class="inputCls" :style="bd" dir="ltr" placeholder="e.g. Storage">
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <label class="block text-[11px] font-semibold text-text">{{ tr('٢) القيم', '2) Values') }}</label>
+          <div class="mt-1.5 flex flex-wrap items-center gap-2">
+            <input
+              v-model="(draftValues[o.id] ||= { ar: '', en: '' }).ar"
+              :class="[inputCls, 'sm:!w-64']"
+              :style="bd"
+              dir="rtl"
+              :placeholder="tr('اكتب القيمة واضغط Enter (مثال: 256 جيجا)', 'Type a value and press Enter (e.g. 256GB)')"
+              @keydown.enter.prevent="addValue(o)"
+            >
+            <input
+              v-model="(draftValues[o.id] ||= { ar: '', en: '' }).en"
+              :class="[inputCls, 'sm:!w-36']"
+              :style="bd"
+              dir="ltr"
+              :placeholder="tr('EN (اختياري)', 'EN (optional)')"
+              @keydown.enter.prevent="addValue(o)"
+            >
+            <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md bg-primary px-3 text-xs font-bold text-white" @click="addValue(o)">
+              <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr('إضافة', 'Add') }}
+            </button>
+          </div>
+          <div v-if="o.values.length" class="mt-2 flex flex-wrap gap-2">
+            <span v-for="v in o.values" :key="v.id" class="inline-flex items-center gap-1.5 rounded-full border bg-border/10 px-2.5 py-1 text-[11px]" :style="bd">
+              <input v-model="v.colorHex" type="color" class="h-4 w-4 cursor-pointer border-0 bg-transparent p-0" :aria-label="tr('لون', 'Color')">
+              <span class="font-semibold text-text">{{ ar ? v.valueAr : (v.valueEn || v.valueAr) }}</span>
+              <input v-model="v.valueEn" class="w-20 border-0 bg-transparent p-0 text-[11px] text-muted focus:outline-none" dir="ltr" placeholder="EN">
+              <button type="button" class="px-0.5 text-error" :aria-label="tr('حذف القيمة', 'Remove value')" @click="removeValue(o, v.id)">×</button>
+            </span>
+          </div>
+          <p v-else class="mt-2 text-[11px] text-muted">
+            {{ tr('لسه مفيش قيم. اكتب أول قيمة فوق واضغط Enter.', 'No values yet. Type the first one above and press Enter.') }}
+          </p>
         </div>
       </div>
+
+      <button v-if="options.length < 6" type="button" class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-semibold text-text" :style="bd" @click="addOption">
+        <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ options.length ? tr('إضافة خيار تاني', 'Add another option') : tr('إضافة خيار', 'Add option') }}
+      </button>
     </div>
 
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-semibold" :style="bd" :disabled="options.length >= 6" @click="addOption">
-        <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr('إضافة خيار', 'Add option') }}
-      </button>
-      <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md bg-accent px-3 text-xs font-bold text-on-accent disabled:opacity-50" :disabled="!options.length" @click="generate">
-        <Wand2 class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr(`توليد التركيبات (${comboCount})`, `Generate combinations (${comboCount})`) }}
-      </button>
+    <div class="mt-5 rounded-md border p-4" :style="bd">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-text">{{ tr('٣) توليد التركيبات', '3) Generate combinations') }}</p>
+          <p class="mt-1 text-[11px] text-muted">{{ generateHint }}</p>
+        </div>
+        <button type="button" class="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white disabled:opacity-50" :disabled="!canGenerate" @click="generate">
+          <Wand2 class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr(`توليد ${comboCount} تركيبة`, `Generate ${comboCount} combinations`) }}
+        </button>
+      </div>
     </div>
 
     <div v-if="rows.length" class="mt-5">
       <div class="mb-3 flex flex-wrap items-center gap-2 rounded-md border p-2.5" :style="bd">
         <span class="text-xs font-semibold text-text">{{ tr('تعديل جماعي:', 'Bulk edit:') }}</span>
-        <select v-model="bulk.valueId" :class="[inputCls, '!w-auto']" :style="bd">
+        <select v-model="bulk.valueId" :class="[inputCls, '!w-56']" :style="bd">
           <option value="">{{ tr('كل التركيبات', 'All combinations') }}</option>
           <option v-for="v in allValues" :key="v.id" :value="v.id">{{ v.label }}</option>
         </select>
-        <select v-model="bulk.field" :class="[inputCls, '!w-auto']" :style="bd">
+        <select v-model="bulk.field" :class="[inputCls, '!w-40']" :style="bd">
           <option value="price">{{ tr('السعر', 'Price') }}</option>
           <option value="compareAtPrice">{{ tr('سعر قبل الخصم', 'Compare-at') }}</option>
           <option value="costPrice">{{ tr('سعر الشراء', 'Cost') }}</option>
@@ -248,7 +324,7 @@ const bd = { borderColor: 'var(--color-border)' }
               <th class="px-2 py-2 text-start">SKU</th>
               <th class="px-2 py-2 text-start">{{ tr('السعر', 'Price') }}</th>
               <th class="px-2 py-2 text-start">{{ tr('قبل الخصم', 'Compare-at') }}</th>
-              <th class="px-2 py-2 text-start">{{ tr('الشراء', 'Cost') }}</th>
+              <th class="px-2 py-2 text-start">{{ tr('التكلفة', 'Cost') }}</th>
               <th class="px-2 py-2 text-start">{{ tr('المخزون', 'Stock') }}</th>
               <th class="px-2 py-2 text-center">{{ tr('عند الطلب', 'On request') }}</th>
               <th class="px-2 py-2 text-center">{{ tr('نشط', 'Active') }}</th>
