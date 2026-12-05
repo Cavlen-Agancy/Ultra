@@ -40,8 +40,8 @@ jobs:
       - name: Typecheck
         continue-on-error: true
         run: npm run typecheck
-      - name: Payment hash test
-        run: npm run test:payment
+      - name: Unit tests (payment hash, SIM-type presets)
+        run: npm run test:units
 
   build:
     name: Build and push image to GHCR

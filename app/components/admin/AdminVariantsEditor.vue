@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Plus, Trash2, Wand2 } from 'lucide-vue-next'
+import { Plus, Smartphone, Trash2, Wand2 } from 'lucide-vue-next'
 import { COLOR_DUPLICATE_MESSAGE, colorNameTaken, isColorOption } from '~~/shared/colors'
-import { makeComboKey } from '~~/shared/variants'
+import { SIM_TYPE_OPTION, isSimTypeOption } from '~~/shared/sim-types'
+import { MAX_OPTIONS, makeComboKey } from '~~/shared/variants'
 
 interface Val { id: string, valueAr: string, valueEn: string, colorHex?: string | null }
 interface Opt { id: string, nameAr: string, nameEn: string, values: Val[] }
@@ -51,6 +52,27 @@ watch([options, rows], () => { dirty.value = true }, { deep: true })
 
 function addOption() {
   options.value.push({ id: newId(), nameAr: '', nameEn: '', values: [] })
+}
+// One-click preset: the SIM type option with the configurations sold in Egypt
+// already filled in, so the owner only removes what a model does not come in.
+function addSimType() {
+  if (options.value.some(o => isSimTypeOption(o))) {
+    toast.error(
+      tr('نوع الشريحة متضاف بالفعل', 'SIM type is already added'),
+      tr('عدّل قيمه في الخيار اللي فوق، أو احذفه لو مش محتاجه.', 'Edit its values in the option above, or remove it if you do not need it.'),
+    )
+    return
+  }
+  if (options.value.length >= MAX_OPTIONS) {
+    toast.error(tr('الحد الأقصى ٦ خيارات', 'Maximum is 6 options'))
+    return
+  }
+  options.value.push({
+    id: newId(),
+    nameAr: SIM_TYPE_OPTION.nameAr,
+    nameEn: SIM_TYPE_OPTION.nameEn,
+    values: SIM_TYPE_OPTION.values.map(v => ({ id: newId(), valueAr: v.valueAr, valueEn: v.valueEn, colorHex: null })),
+  })
 }
 function removeOption(id: string) {
   const o = options.value.find(x => x.id === id)
@@ -295,9 +317,19 @@ const bd = { borderColor: 'var(--color-border)' }
         </div>
       </div>
 
-      <button v-if="options.length < 6" type="button" class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-semibold text-text" :style="bd" @click="addOption">
-        <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ options.length ? tr('إضافة خيار تاني', 'Add another option') : tr('إضافة خيار', 'Add option') }}
-      </button>
+      <div v-if="options.length < MAX_OPTIONS" class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-semibold text-text" :style="bd" @click="addOption">
+            <Plus class="h-3.5 w-3.5" aria-hidden="true" /> {{ options.length ? tr('إضافة خيار تاني', 'Add another option') : tr('إضافة خيار', 'Add option') }}
+          </button>
+          <button type="button" class="inline-flex h-9 items-center gap-1 rounded-md border border-primary bg-primary/5 px-3 text-xs font-bold text-primary hover:bg-primary/10" @click="addSimType">
+            <Smartphone class="h-3.5 w-3.5" aria-hidden="true" /> {{ tr('إضافة نوع الشريحة', 'Add SIM type') }}
+          </button>
+        </div>
+        <p class="text-[11px] text-muted">
+          {{ tr('زرار نوع الشريحة بيضيف الخيار بقيمه جاهزة (شريحة واحدة، شريحتين، نانو + eSIM، شريحتين eSIM، eSIM فقط). الغي اللي مش بتبيعه وبعدين ولّد التركيبات.', 'The SIM type button adds the option with its values ready (Single SIM, Dual SIM, Nano-SIM + eSIM, Dual eSIM, eSIM only). Remove what you do not sell, then generate the combinations.') }}
+        </p>
+      </div>
     </div>
 
     <div class="mt-5 rounded-md border p-4" :style="bd">

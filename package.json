@@ -13,6 +13,7 @@
     "db:seed": "prisma db seed",
     "seed:catalog": "node prisma/seed-catalog.mjs",
     "test:payment": "node --experimental-strip-types --test tests/payment-hash.test.ts",
+    "test:units": "node --experimental-strip-types --test tests/*.test.ts",
     "postinstall": "nuxt prepare"
   },
   "prisma": {
