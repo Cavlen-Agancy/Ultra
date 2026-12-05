@@ -37,3 +37,58 @@ const SIM_WORD = /(شريح|شرائ|\bsims?\b|e-?sim)/
 export function isSimTypeOption(option: { nameAr?: string | null, nameEn?: string | null }): boolean {
   return SIM_WORD.test(normalizeName(option.nameEn)) || SIM_WORD.test(normalizeName(option.nameAr))
 }
+
+// ---- Storefront filter -------------------------------------------------------
+// Storefront filters are built from product specs (ProductAttribute), not from
+// variant options. A product that carries the SIM type option therefore also gets
+// one spec row per SIM type it sells, always spelled like the preset so every
+// product groups under the same filter values. The product page shows those rows
+// as a single "SIM type" line (see mergeSimSpecs).
+
+export interface SpecRow { keyAr: string, keyEn: string, valueAr: string, valueEn: string }
+
+/** True for a spec row whose key is the SIM type key (either language). */
+export function isSimTypeKey(attr: { keyAr?: string | null, keyEn?: string | null }): boolean {
+  return normalizeName(attr.keyEn) === normalizeName(SIM_TYPE_OPTION.nameEn)
+    || normalizeName(attr.keyAr) === normalizeName(SIM_TYPE_OPTION.nameAr)
+}
+
+/** Spec rows for the sold SIM values, using the preset spelling when a value matches it. */
+export function simSpecRows(values: SimTypeValue[]): SpecRow[] {
+  const rows: SpecRow[] = []
+  const seen = new Set<string>()
+  const preset = (v: SimTypeValue) => SIM_TYPE_OPTION.values.find(p =>
+    normalizeName(p.valueEn) === normalizeName(v.valueEn) || normalizeName(p.valueAr) === normalizeName(v.valueAr))
+  for (const v of values) {
+    const p = preset(v)
+    const valueEn = (p ? p.valueEn : v.valueEn || v.valueAr).trim()
+    const valueAr = (p ? p.valueAr : v.valueAr || v.valueEn).trim()
+    if (!valueEn || seen.has(valueEn.toLowerCase())) continue
+    seen.add(valueEn.toLowerCase())
+    rows.push({ keyAr: SIM_TYPE_OPTION.nameAr, keyEn: SIM_TYPE_OPTION.nameEn, valueAr, valueEn })
+  }
+  const order = (r: SpecRow) => {
+    const i = SIM_TYPE_OPTION.values.findIndex(p => p.valueEn === r.valueEn)
+    return i === -1 ? 99 : i
+  }
+  return rows.sort((a, b) => order(a) - order(b))
+}
+
+/** Product page: show all SIM type rows as one line, leave every other spec untouched. */
+export function mergeSimSpecs<T extends SpecRow>(attrs: T[]): SpecRow[] {
+  const sim = attrs.filter(a => isSimTypeKey(a))
+  if (sim.length < 2) return attrs
+  const merged: SpecRow = {
+    keyAr: sim[0]!.keyAr,
+    keyEn: sim[0]!.keyEn,
+    valueAr: sim.map(a => a.valueAr).join(' · '),
+    valueEn: sim.map(a => a.valueEn).join(' · '),
+  }
+  const out: SpecRow[] = []
+  let placed = false
+  for (const a of attrs) {
+    if (!isSimTypeKey(a)) out.push(a)
+    else if (!placed) { out.push(merged); placed = true }
+  }
+  return out
+}

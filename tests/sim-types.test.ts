@@ -33,3 +33,35 @@ test('detects an existing SIM-type option and ignores other options', () => {
   assert.equal(isSimTypeOption({ nameAr: 'اللون', nameEn: 'Color' }), false)
   assert.equal(isSimTypeOption({ nameAr: '', nameEn: '' }), false)
 })
+
+import { isSimTypeKey, mergeSimSpecs, simSpecRows } from '../shared/sim-types.ts'
+
+test('spec rows use the preset spelling so products group in the filter', () => {
+  const rows = simSpecRows([
+    { valueAr: 'شريحتين eSIM', valueEn: 'dual esim' },
+    { valueAr: 'شريحة واحدة', valueEn: 'Single SIM' },
+    { valueAr: 'شريحة واحده', valueEn: '' },
+    { valueAr: 'خاص', valueEn: 'Custom' },
+  ])
+  assert.deepEqual(rows.map(r => r.valueEn), ['Single SIM', 'Dual eSIM', 'Custom'])
+  assert.ok(rows.every(r => r.keyEn === 'SIM type' && r.keyAr === 'نوع الشريحة'))
+})
+
+test('SIM type key detection', () => {
+  assert.equal(isSimTypeKey({ keyEn: 'SIM type', keyAr: '' }), true)
+  assert.equal(isSimTypeKey({ keyEn: '', keyAr: 'نوع الشريحه' }), true)
+  assert.equal(isSimTypeKey({ keyEn: 'Storage', keyAr: 'السعة' }), false)
+})
+
+test('product page merges SIM rows into one line and leaves other specs alone', () => {
+  const attrs = [
+    { keyAr: 'السعة', keyEn: 'Storage', valueAr: '256', valueEn: '256' },
+    { keyAr: 'نوع الشريحة', keyEn: 'SIM type', valueAr: 'شريحتين', valueEn: 'Dual SIM' },
+    { keyAr: 'نوع الشريحة', keyEn: 'SIM type', valueAr: 'شريحتين eSIM', valueEn: 'Dual eSIM' },
+    { keyAr: 'الرام', keyEn: 'RAM', valueAr: '8', valueEn: '8' },
+  ]
+  const out = mergeSimSpecs(attrs)
+  assert.equal(out.length, 3)
+  assert.equal(out[1]!.valueEn, 'Dual SIM · Dual eSIM')
+  assert.equal(mergeSimSpecs(attrs.slice(0, 2)).length, 2)
+})

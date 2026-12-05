@@ -4,6 +4,8 @@ import { MAX_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, makeComboKey } from '
 import { logAudit } from '../../../../utils/audit'
 import { parseBody } from '../../../../utils/validate'
 import { syncProductFromVariants } from '../../../../utils/variants'
+import { syncSimSpecs } from '../../../../utils/sim-specs'
+import { isSimTypeOption } from '../../../../../shared/sim-types'
 
 const idSchema = z.string().regex(/^[A-Za-z0-9_-]{6,40}$/)
 const money = z.union([z.number(), z.string()]).nullish().transform(v => (v === '' || v === null || v === undefined ? null : Number(v)))
@@ -144,6 +146,8 @@ export default defineEventHandler(async (event) => {
       })
     }
     await syncProductFromVariants(tx, productId)
+    // Storefront filters read specs, so mirror the SIM type option into them.
+    await syncSimSpecs(tx, productId, product.options.some(o => isSimTypeOption(o)))
   }, { timeout: 30000 })
 
   await logAudit({

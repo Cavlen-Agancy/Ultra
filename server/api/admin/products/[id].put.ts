@@ -1,5 +1,7 @@
 import { generateSlug } from '../../../../shared/slug'
 import { logAudit } from '../../../utils/audit'
+import { syncSimSpecs } from '../../../utils/sim-specs'
+import { isSimTypeKey, isSimTypeOption } from '../../../../shared/sim-types'
 
 interface ProductAttributeInput {
   keyAr?: unknown
@@ -160,8 +162,13 @@ export default defineEventHandler(async (event) => {
           valueEn: String(a.valueEn ?? a.valueAr ?? ''),
         }))
 
+      // A product with the SIM type option gets its SIM type rows from that option
+      // (a stale form must not wipe or duplicate them), so they are rebuilt below.
+      const simOptions = await tx.productOption.findMany({ where: { productId: existing.id }, select: { nameAr: true, nameEn: true } })
+      const keep = simOptions.some(o => isSimTypeOption(o)) ? attrs.filter(a => !isSimTypeKey(a)) : attrs
       await tx.productAttribute.deleteMany({ where: { productId: existing.id } })
-      if (attrs.length) await tx.productAttribute.createMany({ data: attrs.map(a => ({ ...a, productId: existing.id })) })
+      if (keep.length) await tx.productAttribute.createMany({ data: keep.map(a => ({ ...a, productId: existing.id })) })
+      await syncSimSpecs(tx, existing.id)
     }
     if (body.seo !== undefined && body.seo && typeof body.seo === 'object') {
       const s = body.seo as ProductSeoInput

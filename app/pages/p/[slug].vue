@@ -10,6 +10,7 @@ import {
 } from 'lucide-vue-next'
 
 import { colorOptions } from '~~/shared/colors'
+import { mergeSimSpecs } from '~~/shared/sim-types'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
@@ -45,6 +46,8 @@ if (error.value) {
 }
 
 const p = computed(() => data.value!.product)
+// Several SIM type rows (they feed the storefront filter) read as one line here.
+const specRows = computed(() => mergeSimSpecs(p.value.attributes || []))
 const name = computed(() => (locale.value === 'ar' ? p.value.nameAr : p.value.nameEn))
 const desc = computed(() => (locale.value === 'ar' ? p.value.descriptionAr : p.value.descriptionEn))
 const activeImage = ref(0)
@@ -479,7 +482,7 @@ function getEmbedUrl(url: string, type?: string): string {
           <div v-if="p.attributes?.length" class="mt-10 border-t border-black/10 pt-6">
             <h2 class="eyebrow">{{ t('products.specs') }}</h2>
             <dl class="mt-4 divide-y divide-black/10">
-              <div v-for="a in p.attributes" :key="a.keyEn" class="grid grid-cols-2 gap-4 py-2.5 text-sm">
+              <div v-for="a in specRows" :key="a.keyEn + a.valueEn" class="grid grid-cols-2 gap-4 py-2.5 text-sm">
                 <dt class="text-black/60">{{ locale === 'ar' ? a.keyAr : a.keyEn }}</dt>
                 <dd class="text-end font-medium text-black">{{ locale === 'ar' ? a.valueAr : a.valueEn }}</dd>
               </div>
