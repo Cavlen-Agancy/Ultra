@@ -13,11 +13,29 @@ export default defineEventHandler(async (event) => {
   const files = (form || []).filter(p => p.name === 'images' && p.filename && p.type && p.data?.length)
   if (!files.length) throw createError({ statusCode: 400, statusMessage: 'No images provided' })
 
-  const saved: { path: string, sortOrder: number, isCover: boolean }[] = []
+  // Optional colour this batch belongs to (a value of one of the product's options).
+  const colorField = (form || []).find(p => p.name === 'colorValueId' && p.data?.length)
+  const rawColor = colorField ? colorField.data.toString().trim() : ''
+  let colorValueId: string | null = null
+  if (rawColor) {
+    const value = await prisma.productOptionValue.findFirst({
+      where: { id: rawColor, option: { productId: existing.id } },
+      select: { id: true },
+    })
+    if (!value) throw createError({ statusCode: 400, statusMessage: 'Invalid colour' })
+    colorValueId = value.id
+  }
+
+  const saved: { path: string, sortOrder: number, isCover: boolean, colorValueId: string | null }[] = []
   const startOrder = existing.images.length
   for (const [index, file] of files.entries()) {
     const path = await saveProductImage(existing.id, file.data, file.type ?? 'image/jpeg')
-    saved.push({ path, sortOrder: startOrder + index, isCover: existing.images.length === 0 && index === 0 })
+    saved.push({
+      path,
+      sortOrder: startOrder + index,
+      isCover: existing.images.length === 0 && index === 0,
+      colorValueId,
+    })
   }
   await prisma.productImage.createMany({ data: saved.map(s => ({ ...s, productId: existing.id })) })
 
@@ -30,7 +48,7 @@ export default defineEventHandler(async (event) => {
     entityId: existing.id,
     entityName: `${existing.nameAr} / ${existing.nameEn}`,
     action: 'media',
-    details: 'غيّر الصور',
+    details: colorValueId ? 'غيّر صور لون' : 'غيّر الصور',
     user: actor,
   })
   return { images }

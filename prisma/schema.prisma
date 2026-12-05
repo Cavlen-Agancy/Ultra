@@ -127,6 +127,7 @@ model ProductOptionValue {
   sortOrder Int     @default(0)
 
   option ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  images ProductImage[]
 
   @@index([optionId])
 }
@@ -164,10 +165,15 @@ model ProductImage {
   altEn     String?
   sortOrder Int     @default(0)
   isCover   Boolean @default(false)
+  // Optional colour this photo belongs to: a value of one of the product's
+  // colour options. Null means a general photo shown for every colour.
+  colorValueId String?
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product    Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorValue ProductOptionValue? @relation(fields: [colorValueId], references: [id], onDelete: SetNull)
 
   @@index([productId])
+  @@index([colorValueId])
 }
 
 model ProductCategory {

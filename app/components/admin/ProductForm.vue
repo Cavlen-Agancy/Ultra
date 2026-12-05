@@ -22,6 +22,8 @@ import {
   Video,
 } from 'lucide-vue-next'
 
+import { colorOptions } from '~~/shared/colors'
+
 import AdminRichEditor from './AdminRichEditor.vue'
 
 const { currencyLabel } = useMoney()
@@ -44,6 +46,7 @@ interface ProductImage {
   file?: File
   sortOrder: number
   isCover: boolean
+  colorValueId?: string | null
 }
 interface ProductVideo {
   id?: string
@@ -177,9 +180,65 @@ function removeKeyword(index: number) {
 
 // Local state for media (purely client-collected until single final save)
 const localImages = ref<ProductImage[]>([
-  ...(props.existing?.images || []).map((img, idx) => ({ ...img, isCover: idx === 0 })),
+  ...(props.existing?.images || []).map((img, idx) => ({
+    ...img,
+    colorValueId: img.colorValueId || null,
+    isCover: idx === 0,
+  })),
 ])
 const deletedImageIds = ref<string[]>([])
+
+// Colours of this product: the values of its colour options. Colours are added
+// in the options step; the button further down adds one from here for products
+// sold without combinations.
+const colors = ref<Array<{ id: string, valueAr: string, valueEn: string, colorHex: string | null }>>(
+  colorOptions((props.existing?.options || []) as never).flatMap(o => o.values.map(v => ({
+    id: v.id,
+    valueAr: v.valueAr,
+    valueEn: v.valueEn,
+    colorHex: v.colorHex || null,
+  }))),
+)
+const newColor = reactive({ ar: '', en: '', hex: '#000000' })
+const addingColor = ref(false)
+
+async function addColor() {
+  const nameAr = newColor.ar.trim()
+  const nameEn = newColor.en.trim()
+  if (!nameAr && !nameEn) return
+  const productId = props.existing?.id
+  if (!productId) {
+    toast.warning(
+      locale.value === 'ar' ? 'احفظ المنتج الأول' : 'Save the product first',
+      locale.value === 'ar' ? 'تقدر تضيف ألوان بعد أول حفظ للمنتج.' : 'You can add colours once the product is saved.',
+    )
+    return
+  }
+  addingColor.value = true
+  try {
+    const res = await $fetch<{
+      option: { id: string }
+      values: Array<{ id: string, valueAr: string, valueEn: string, colorHex: string | null }>
+    }>(`/api/admin/products/${productId}/colors`, {
+      method: 'POST',
+      body: { nameAr: nameAr || nameEn, nameEn: nameEn || nameAr, colorHex: newColor.hex },
+    })
+    colors.value = res.values.map(v => ({ id: v.id, valueAr: v.valueAr, valueEn: v.valueEn, colorHex: v.colorHex }))
+    newColor.ar = ''
+    newColor.en = ''
+    newColor.hex = '#000000'
+    toast.success(locale.value === 'ar' ? 'تمت إضافة اللون' : 'Colour added')
+  }
+  catch (e: any) {
+    toast.error(
+      locale.value === 'ar' ? 'مش هنضيف اللون' : 'Could not add the colour',
+      e?.data?.statusMessage || e?.statusMessage || '',
+    )
+  }
+  finally {
+    addingColor.value = false
+  }
+}
 
 const video = ref<ProductVideo | null>(props.existing?.video ? { ...props.existing.video } : null)
 const videoMode = ref<'url' | 'upload'>('url')
@@ -318,9 +377,10 @@ function addAttr() {
 }
 
 // Media: Images
-function onFiles(e: Event) {
+function collectFiles(e: Event, colorValueId: string | null): File[] {
   const files = Array.from((e.target as HTMLInputElement).files || [])
-  if (!files.length) return
+  ;(e.target as HTMLInputElement).value = ''
+  if (!files.length) return []
   error.value = ''
 
   const oversized = files.filter(f => f.size > 5 * 1024 * 1024)
@@ -328,45 +388,90 @@ function onFiles(e: Event) {
     const msg = locale.value === 'ar' ? 'حجم كل صورة يجب ألا يتجاوز 5 ميجابايت.' : 'Each image must be 5MB or less.'
     error.value = msg
     toast.warning(msg)
-    return
+    return []
   }
 
   for (const f of files) {
-    const url = URL.createObjectURL(f)
     localImages.value.push({
-      path: url,
+      path: URL.createObjectURL(f),
       file: f,
       sortOrder: localImages.value.length + 1,
-      isCover: localImages.value.length === 0,
+      isCover: false,
+      colorValueId,
     })
   }
-
-  ;(e.target as HTMLInputElement).value = ''
+  renumberImages()
+  return files
 }
 
-function removeImage(index: number) {
-  const item = localImages.value[index]
-  if (item.id) {
-    deletedImageIds.value.push(item.id)
+function onFiles(e: Event) {
+  collectFiles(e, null)
+}
+
+function onColorFiles(colorValueId: string, e: Event) {
+  collectFiles(e, colorValueId)
+}
+
+const generalImages = computed(() => localImages.value.filter(img => !img.colorValueId))
+function imagesForColor(colorValueId: string) {
+  return localImages.value.filter(img => img.colorValueId === colorValueId)
+}
+
+// Order follows the list; the first general photo stays the cover.
+function renumberImages() {
+  localImages.value.forEach((img, i) => {
+    img.sortOrder = i + 1
+  })
+  const cover = localImages.value.find(img => !img.colorValueId) || localImages.value[0]
+  localImages.value.forEach((img) => {
+    img.isCover = img === cover
+  })
+}
+
+function removeImage(img: ProductImage) {
+  if (img.id) {
+    deletedImageIds.value.push(img.id)
   }
-  localImages.value.splice(index, 1)
-  // Ensure first image is cover
-  localImages.value.forEach((img, i) => {
-    img.isCover = i === 0
-    img.sortOrder = i + 1
-  })
+  localImages.value = localImages.value.filter(item => item !== img)
+  renumberImages()
 }
 
-function moveImage(index: number, dir: -1 | 1) {
-  const j = index + dir
-  if (j < 0 || j >= localImages.value.length) return
-  const temp = localImages.value[index]
-  localImages.value[index] = localImages.value[j]
-  localImages.value[j] = temp
-  localImages.value.forEach((img, i) => {
-    img.isCover = i === 0
-    img.sortOrder = i + 1
-  })
+function moveImage(img: ProductImage, dir: -1 | 1) {
+  const list = generalImages.value
+  const from = list.indexOf(img)
+  const to = from + dir
+  if (from < 0 || to < 0 || to >= list.length) return
+  const a = localImages.value.indexOf(list[from]!)
+  const b = localImages.value.indexOf(list[to]!)
+  if (a < 0 || b < 0) return
+  const temp = localImages.value[a]!
+  localImages.value[a] = localImages.value[b]!
+  localImages.value[b] = temp
+  renumberImages()
+}
+
+// Move a saved photo between the general gallery and a colour.
+async function setImageColor(img: ProductImage, colorValueId: string) {
+  const next = colorValueId || null
+  if (next === (img.colorValueId || null)) return
+  const productId = props.existing?.id
+  if (img.id && productId) {
+    try {
+      await $fetch(`/api/admin/products/${productId}/images/${img.id}`, {
+        method: 'PUT',
+        body: { colorValueId: next },
+      })
+    }
+    catch (e: any) {
+      toast.error(
+        locale.value === 'ar' ? 'تعذر نقل الصورة' : 'Could not move the photo',
+        e?.data?.statusMessage || e?.statusMessage || '',
+      )
+      return
+    }
+  }
+  img.colorValueId = next
+  renumberImages()
 }
 
 // Media: Video
@@ -526,11 +631,19 @@ async function saveAll(options?: { after?: 'variants' }) {
       await $fetch(`/api/admin/products/${productId}/images/${imgId}`, { method: 'DELETE' }).catch(() => null)
     }
 
-    // Upload new image files
-    const newFiles = localImages.value.filter(i => i.file).map(i => i.file!)
-    if (newFiles.length > 0) {
+    // Upload new image files, one batch per colour (no colour = general photos)
+    const batches = new Map<string, File[]>()
+    for (const img of localImages.value) {
+      if (!img.file) continue
+      const key = img.colorValueId || ''
+      const list = batches.get(key) || []
+      list.push(img.file)
+      batches.set(key, list)
+    }
+    for (const [colorValueId, files] of batches) {
       const fd = new FormData()
-      for (const f of newFiles) fd.append('images', f)
+      for (const f of files) fd.append('images', f)
+      if (colorValueId) fd.append('colorValueId', colorValueId)
       await $fetch(`/api/admin/products/${productId}/images`, { method: 'POST', body: fd })
     }
 
@@ -977,10 +1090,112 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
       :style="{ borderColor: 'var(--color-border)' }"
     >
       <h2 class="mb-1 font-heading text-lg font-bold text-text">
-        {{ locale === 'ar' ? 'معرض صور المنتج' : 'Product Image Gallery' }}
+        {{ locale === 'ar' ? 'صور المنتج' : 'Product Images' }}
       </h2>
       <p class="mb-5 text-xs text-muted">
-        {{ locale === 'ar' ? 'الصورة الأولى تعتبر صورة الغلاف الرئيسية للمنتج. يمكنك ترتيب الصور بالأسهم وحذف أي صورة.' : 'The first image acts as the primary catalog cover. Reorder using directional controls.' }}
+        {{ locale === 'ar' ? 'صورة لكل لون، وصور عامة تظهر لكل الألوان.' : 'A set of photos per colour, plus general photos shown for every colour.' }}
+      </p>
+
+      <!-- Colour photos: one card per colour of the product -->
+      <div class="rounded-md border p-4" :style="{ borderColor: 'var(--color-border)' }">
+        <div>
+          <h3 class="font-heading text-base font-bold text-text">{{ locale === 'ar' ? 'صور الألوان' : 'Colour photos' }}</h3>
+          <p class="mt-1 text-[11px] text-muted">
+            {{ locale === 'ar' ? 'أي لون تضيفه في الخيارات بيظهر هنا تلقائي. ارفع صورته، ولما العميل يختار اللون الصور بتتغير.' : 'Every colour from the options step appears here automatically. Upload its photos and the storefront swaps them when the customer picks that colour.' }}
+          </p>
+        </div>
+
+        <div v-if="colors.length" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="c in colors"
+            :key="c.id"
+            class="rounded-md border p-3"
+            :style="{ borderColor: 'var(--color-border)' }"
+          >
+            <div class="flex items-center gap-2">
+              <span class="h-4 w-4 shrink-0 rounded-full border border-black/20" :style="{ backgroundColor: c.colorHex || '#e5e5e5' }" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate text-xs font-bold text-text">{{ locale === 'ar' ? c.valueAr : (c.valueEn || c.valueAr) }}</span>
+              <span class="font-mono text-[11px] text-muted">{{ imagesForColor(c.id).length }}</span>
+            </div>
+
+            <div v-if="imagesForColor(c.id).length" class="mt-2 grid grid-cols-3 gap-2">
+              <div
+                v-for="img in imagesForColor(c.id)"
+                :key="img.id || img.path"
+                class="relative overflow-hidden rounded border bg-surface"
+                :style="{ borderColor: 'var(--color-border)' }"
+              >
+                <div class="aspect-square w-full overflow-hidden bg-border/40">
+                  <img :src="img.path" :alt="c.valueAr" class="h-full w-full object-cover" loading="lazy">
+                </div>
+                <span v-if="img.file" class="absolute start-1 top-1 rounded-full bg-primary px-1.5 text-[9px] font-bold text-on-primary">New</span>
+                <button
+                  type="button"
+                  class="absolute bottom-1 end-1 flex h-6 w-6 items-center justify-center rounded bg-surface/90 text-error"
+                  :title="locale === 'ar' ? 'حذف الصورة' : 'Delete photo'"
+                  @click="removeImage(img)"
+                >
+                  <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <label
+              class="mt-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed px-2 py-2 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/5"
+              :style="{ borderColor: 'var(--color-border)' }"
+            >
+              <UploadCloud class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ locale === 'ar' ? 'رفع صور اللون' : 'Upload colour photos' }}</span>
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="hidden" @change="onColorFiles(c.id, $event)">
+            </label>
+          </div>
+        </div>
+        <p v-else class="mt-3 rounded-md border border-dashed p-4 text-center text-[11px] text-muted" :style="{ borderColor: 'var(--color-border)' }">
+          {{ locale === 'ar' ? 'مفيش ألوان للمنتج ده. ضيف لون من تحت، أو من صفحة الخيارات لو المنتج ليه تركيبات.' : 'No colours on this product yet. Add one below, or from the options step when the product has combinations.' }}
+        </p>
+
+        <!-- Add a colour straight from this page -->
+        <div class="mt-4 rounded-md border border-dashed p-3" :style="{ borderColor: 'var(--color-border)' }">
+          <p class="text-[11px] font-bold text-text">{{ locale === 'ar' ? 'ضيف لون' : 'Add a colour' }}</p>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              v-model="newColor.ar"
+              :class="[inputCls, 'sm:!w-44']"
+              :style="{ borderColor: 'var(--color-border)' }"
+              dir="rtl"
+              :placeholder="locale === 'ar' ? 'اسم اللون (مثال: أسود)' : 'Colour name (e.g. Black)'"
+            >
+            <input
+              v-model="newColor.en"
+              :class="[inputCls, 'sm:!w-36']"
+              :style="{ borderColor: 'var(--color-border)' }"
+              dir="ltr"
+              placeholder="EN (optional)"
+            >
+            <input
+              v-model="newColor.hex"
+              type="color"
+              class="h-10 w-12 cursor-pointer rounded-md border bg-surface p-1"
+              :style="{ borderColor: 'var(--color-border)' }"
+              :aria-label="locale === 'ar' ? 'لون العينة' : 'Swatch colour'"
+            >
+            <button
+              type="button"
+              :disabled="addingColor"
+              class="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-bold text-white disabled:opacity-50"
+              @click="addColor"
+            >
+              <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ locale === 'ar' ? 'إضافة اللون' : 'Add colour' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- General photos -->
+      <h3 class="mt-6 font-heading text-base font-bold text-text">{{ locale === 'ar' ? 'الصور العامة' : 'General photos' }}</h3>
+      <p class="mb-3 text-xs text-muted">
+        {{ locale === 'ar' ? 'الصورة الأولى هي غلاف المنتج، والصور دي بتظهر لكل الألوان وكمان لو اللون مالوش صور.' : 'The first photo is the product cover. These show for every colour, and whenever a colour has no photos of its own.' }}
       </p>
 
       <!-- Dropzone -->
@@ -995,13 +1210,13 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
           </span>
           <span class="mt-1 block text-[11px] text-muted">{{ locale === 'ar' ? 'JPG أو PNG أو WEBP. الحد الأقصى 5 ميجابايت للصورة.' : 'JPG, PNG, or WEBP. Max 5MB each.' }}</span>
         </div>
-        <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="hidden" @change="onFiles" />
+        <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="hidden" @change="onFiles">
       </label>
 
       <!-- Gallery Grid -->
-      <div v-if="localImages.length" class="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div v-if="generalImages.length" class="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         <div
-          v-for="(img, i) in localImages"
+          v-for="(img, i) in generalImages"
           :key="img.id || img.path"
           class="group relative overflow-hidden rounded-md border bg-surface p-1.5"
           :class="{ 'ring-2 ring-primary': i === 0 }"
@@ -1031,7 +1246,7 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
               class="flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-border/50 disabled:opacity-30 dark:hover:bg-ink-700"
               :disabled="i === 0"
               :title="locale === 'ar' ? 'تحريك للأمام' : 'Move left'"
-              @click="moveImage(i, -1)"
+              @click="moveImage(img, -1)"
             >
               <ChevronLeft v-if="locale === 'en'" class="h-3.5 w-3.5" aria-hidden="true" />
               <ChevronRight v-else class="h-3.5 w-3.5" aria-hidden="true" />
@@ -1040,21 +1255,33 @@ const inputCls = 'h-10 w-full rounded-md border bg-surface px-3 text-sm transiti
               type="button"
               class="flex h-7 items-center justify-center rounded px-2 text-error hover:bg-error/10 dark:hover:bg-error/15"
               :title="locale === 'ar' ? 'حذف الصورة' : 'Delete photo'"
-              @click="removeImage(i)"
+              @click="removeImage(img)"
             >
               <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               class="flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-border/50 disabled:opacity-30 dark:hover:bg-ink-700"
-              :disabled="i === localImages.length - 1"
+              :disabled="i === generalImages.length - 1"
               :title="locale === 'ar' ? 'تحريك للخلف' : 'Move right'"
-              @click="moveImage(i, 1)"
+              @click="moveImage(img, 1)"
             >
               <ChevronRight v-if="locale === 'en'" class="h-3.5 w-3.5" aria-hidden="true" />
               <ChevronLeft v-else class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
+
+          <select
+            v-if="colors.length"
+            :value="img.colorValueId || ''"
+            class="mt-1 h-8 w-full rounded border bg-surface px-1 text-[11px] text-text"
+            :style="{ borderColor: 'var(--color-border)' }"
+            :aria-label="locale === 'ar' ? 'اللون' : 'Colour'"
+            @change="setImageColor(img, ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">{{ locale === 'ar' ? 'بدون لون (عامة)' : 'No colour (general)' }}</option>
+            <option v-for="c in colors" :key="c.id" :value="c.id">{{ locale === 'ar' ? c.valueAr : (c.valueEn || c.valueAr) }}</option>
+          </select>
         </div>
       </div>
 

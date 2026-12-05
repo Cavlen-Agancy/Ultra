@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Plus, Trash2, Wand2 } from 'lucide-vue-next'
+import { COLOR_DUPLICATE_MESSAGE, colorNameTaken, isColorOption } from '~~/shared/colors'
 import { makeComboKey } from '~~/shared/variants'
 
 interface Val { id: string, valueAr: string, valueEn: string, colorHex?: string | null }
@@ -63,6 +64,11 @@ function addValue(o: Opt) {
   const arv = d.ar.trim() || d.en.trim()
   if (!arv) return
   if (o.values.some(v => v.valueAr.trim().toLowerCase() === arv.toLowerCase() || (en && v.valueEn.trim().toLowerCase() === en.toLowerCase()))) return
+  // A colour is added once, whether it is typed here or on the images step.
+  if (isColorOption(o) && colorNameTaken(options.value, arv, en)) {
+    toast.error(tr(COLOR_DUPLICATE_MESSAGE, 'This colour already exists'), tr('كل لون ليه صورة واحدة بس، غيّر اسم اللون.', 'Each colour is listed once; use a different name.'))
+    return
+  }
   o.values.push({ id: newId(), valueAr: arv, valueEn: en, colorHex: null })
   draftValues[o.id] = { ar: '', en: '' }
 }

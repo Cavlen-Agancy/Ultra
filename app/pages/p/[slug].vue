@@ -9,6 +9,8 @@ import {
   ShoppingCart,
 } from 'lucide-vue-next'
 
+import { colorOptions } from '~~/shared/colors'
+
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
@@ -24,7 +26,7 @@ interface LandingProduct {
   price: string | number
   compareAtPrice: string | number | null
   category: { slug: string, nameAr: string, nameEn: string }
-  images: { path: string, altAr: string | null, altEn: string | null }[]
+  images: { path: string, altAr: string | null, altEn: string | null, colorValueId?: string | null }[]
   attributes: { keyAr: string, keyEn: string, valueAr: string, valueEn: string }[]
   seo: { metaTitleEn: string | null, metaDescriptionEn: string | null } | null
   video?: { id: string, type: string, url: string } | null
@@ -45,7 +47,6 @@ if (error.value) {
 const p = computed(() => data.value!.product)
 const name = computed(() => (locale.value === 'ar' ? p.value.nameAr : p.value.nameEn))
 const desc = computed(() => (locale.value === 'ar' ? p.value.descriptionAr : p.value.descriptionEn))
-const cover = computed(() => p.value.images[0]?.path || null)
 const activeImage = ref(0)
 const copied = ref(false)
 const added = ref(false)
@@ -81,6 +82,40 @@ function pick(optionId: string, valueId: string) {
   }
   selected.value = next
 }
+// ── Colour photos ──
+// Picking a colour swaps the gallery to that colour's photos. A colour with no
+// photos of its own falls back to the general photos, so nothing looks empty.
+const productColors = computed(() => colorOptions((p.value.options || []) as never))
+const colorSwatches = computed(() =>
+  productColors.value
+    .flatMap(o => o.values.map(v => ({ ...v, optionId: o.id })))
+    .filter(v => p.value.images.some(img => img.colorValueId === v.id)),
+)
+const pickedColor = ref<string | null>(null)
+const activeColorId = computed(() => {
+  for (const option of productColors.value) {
+    const chosen = selected.value[option.id]
+    if (chosen) return chosen
+  }
+  return pickedColor.value
+})
+const generalImages = computed(() => p.value.images.filter(img => !img.colorValueId))
+const galleryImages = computed(() => {
+  const colorId = activeColorId.value
+  if (colorId) {
+    const own = p.value.images.filter(img => img.colorValueId === colorId)
+    if (own.length) return own
+  }
+  return generalImages.value.length ? generalImages.value : p.value.images
+})
+const cover = computed(() => galleryImages.value[0]?.path || null)
+const showColorRow = computed(() =>
+  !hasVariants.value
+  && colorSwatches.value.length > 0
+  && (colorSwatches.value.length > 1 || generalImages.value.length > 0),
+)
+watch(activeColorId, () => { activeImage.value = 0 })
+
 const variantLabelText = computed(() => {
   if (!selectedVariant.value) return ''
   const parts: string[] = []
@@ -281,8 +316,8 @@ function getEmbedUrl(url: string, type?: string): string {
       <div class="lg:col-span-7">
         <div class="relative aspect-square overflow-hidden bg-[#F7F7F7]">
           <img
-            v-if="p.images[activeImage]"
-            :src="p.images[activeImage]!.path"
+            v-if="galleryImages[activeImage]"
+            :src="galleryImages[activeImage]!.path"
             :alt="name"
             class="h-full w-full object-contain p-5 sm:p-8"
           />
@@ -297,9 +332,9 @@ function getEmbedUrl(url: string, type?: string): string {
           </span>
         </div>
 
-        <div v-if="p.images.length > 1" class="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
+        <div v-if="galleryImages.length > 1" class="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
           <button
-            v-for="(img, i) in p.images"
+            v-for="(img, i) in galleryImages"
             :key="img.path"
             type="button"
             class="aspect-square overflow-hidden border bg-[#F7F7F7] p-1.5 transition-colors"
@@ -336,6 +371,27 @@ function getEmbedUrl(url: string, type?: string): string {
           <h1 class="mt-3 font-heading text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
             {{ name }}
           </h1>
+
+          <div v-if="showColorRow" class="mt-5">
+            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/60">
+              {{ locale === 'ar' ? 'اللون' : 'Colour' }}
+              <span v-if="pickedColor" class="font-normal normal-case tracking-normal text-black">: {{ locale === 'ar' ? colorSwatches.find(v => v.id === pickedColor)?.valueAr : colorSwatches.find(v => v.id === pickedColor)?.valueEn }}</span>
+            </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button
+                v-for="v in colorSwatches"
+                :key="v.id"
+                type="button"
+                :aria-pressed="pickedColor === v.id"
+                class="inline-flex min-h-10 items-center gap-2 border px-4 text-sm transition-colors"
+                :class="pickedColor === v.id ? 'border-black bg-black text-white' : 'border-black/20 text-black hover:border-black'"
+                @click="pickedColor = pickedColor === v.id ? null : v.id"
+              >
+                <span class="h-3.5 w-3.5 rounded-full border border-black/20" :style="{ backgroundColor: v.colorHex || '#e5e5e5' }" aria-hidden="true" />
+                {{ locale === 'ar' ? v.valueAr : v.valueEn }}
+              </button>
+            </div>
+          </div>
 
           <div class="mt-5 flex flex-wrap items-baseline gap-3">
             <template v-if="shownPrice === null || allOnRequest">

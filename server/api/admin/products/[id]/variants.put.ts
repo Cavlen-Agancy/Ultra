@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COLOR_DUPLICATE_MESSAGE, colorNameCounts } from '../../../../../shared/colors'
 import { MAX_OPTIONS, MAX_VALUES_PER_OPTION, MAX_VARIANTS, makeComboKey } from '../../../../../shared/variants'
 import { logAudit } from '../../../../utils/audit'
 import { parseBody } from '../../../../utils/validate'
@@ -38,7 +39,15 @@ export default defineEventHandler(async (event) => {
   const productId = getRouterParam(event, 'id') || ''
   const body = await parseBody(event, bodySchema)
 
-  const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true, nameAr: true, nameEn: true } })
+  const product = await prisma.product.findUnique({
+    where: { id: productId },
+    select: {
+      id: true,
+      nameAr: true,
+      nameEn: true,
+      options: { include: { values: true } },
+    },
+  })
   if (!product) throw createError({ statusCode: 404, statusMessage: 'Product not found' })
 
   // Structural validation: one value per option, unique combinations, known ids.
@@ -70,6 +79,15 @@ export default defineEventHandler(async (event) => {
     }
     if (v.price !== null && v.compareAtPrice !== null && v.compareAtPrice <= v.price) {
       throw createError({ statusCode: 400, statusMessage: 'Compare-at price must be greater than price' })
+    }
+  }
+
+  // A colour is added once. Compare against what is stored so a product that
+  // already carries the same colour name (older data) can still be saved.
+  const storedCounts = colorNameCounts(product.options)
+  for (const [name, count] of colorNameCounts(body.options)) {
+    if (count > (storedCounts.get(name) || 0)) {
+      throw createError({ statusCode: 409, statusMessage: COLOR_DUPLICATE_MESSAGE })
     }
   }
 
