@@ -327,7 +327,7 @@ const bd = { borderColor: 'var(--color-border)' }
           </button>
         </div>
         <p class="text-[11px] text-muted">
-          {{ tr('زرار نوع الشريحة بيضيف الخيار بقيمه جاهزة (شريحة واحدة، شريحتين، نانو + eSIM، شريحتين eSIM، eSIM فقط). الغي اللي مش بتبيعه وبعدين ولّد التركيبات.', 'The SIM type button adds the option with its values ready (Single SIM, Dual SIM, Nano-SIM + eSIM, Dual eSIM, eSIM only). Remove what you do not sell, then generate the combinations.') }}
+          {{ tr('زرار نوع الشريحة بيضيف الخيار بقيمه جاهزة (شريحة واحدة، شريحتين، نانو + eSIM، شريحتين eSIM، eSIM فقط). احذف اللي مش بتبيعه وبعدين ولّد التركيبات.', 'The SIM type button adds the option with its values ready (Single SIM, Dual SIM, Nano-SIM + eSIM, Dual eSIM, eSIM only). Remove what you do not sell, then generate the combinations.') }}
         </p>
       </div>
     </div>
