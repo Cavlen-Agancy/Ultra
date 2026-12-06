@@ -1,0 +1,156 @@
+name: Backup
+
+# Weekly off-site backup of Postgres and the app volumes. Same shape as
+# Tawasul's:
+#   - scripts/backup.sh runs on the server, writes a gzipped dump and one tar
+#     per volume, and keeps 14 days of them locally;
+#   - the newest files plus the server's .env are copied to this runner;
+#   - everything is encrypted here with AES-256 (the passphrase is a repo
+#     secret and never reaches the server);
+#   - the encrypted files go to Backblaze B2 under the project prefix, and the
+#     bucket keeps only the 2 newest of each kind.
+#
+# Restoring one file (see Docs/backups.md):
+#   aws s3 cp s3://$B2_BUCKET/ultra/db-<stamp>.sql.gz.enc . --endpoint-url "$B2_ENDPOINT"
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE \
+#     -in db-<stamp>.sql.gz.enc -out db.sql.gz
+#   gzip -t db.sql.gz && gunzip -c db.sql.gz | docker exec -i <db> psql -U <user> -d <db>
+# Note: after rotating a key the off-site copy keeps the old value until the
+# next weekly run.
+on:
+  schedule:
+    - cron: '0 0 * * 0' # Sundays 02:00 Africa/Cairo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-ultra
+  cancel-in-progress: false
+
+env:
+  PROJECT: ultra
+  PREFIX: ultra/
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          {
+            echo "SSH_HOST=$SSH_HOST"
+            echo "SSH_USER=$SSH_USER"
+          } >> "$GITHUB_ENV"
+
+      - name: Ship the backup script and run it on the server
+        run: |
+          set -euo pipefail
+          SSH="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
+          SCP="scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p /opt/apps/projects/$PROJECT/scripts"
+          $SCP scripts/backup.sh "$SSH_USER@$SSH_HOST:/opt/apps/projects/$PROJECT/scripts/backup.sh"
+          $SSH "$SSH_USER@$SSH_HOST" \
+            "chmod +x /opt/apps/projects/$PROJECT/scripts/backup.sh && bash /opt/apps/projects/$PROJECT/scripts/backup.sh" \
+            | tee backup-manifest.txt
+
+      - name: Copy the newest files to the runner
+        run: |
+          set -euo pipefail
+          SSH="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
+          SCP="scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
+          FILES="$(sed -n 's/^BACKUP_FILE=//p' backup-manifest.txt | tr '\n' ' ')"
+          if [ -z "${FILES// /}" ]; then
+            echo "the server produced no backup files"; exit 1
+          fi
+          echo "server files: $FILES"
+          for f in $FILES; do
+            $SCP "$SSH_USER@$SSH_HOST:/opt/apps/projects/$PROJECT/backups/$f" "./$f"
+          done
+          $SCP "$SSH_USER@$SSH_HOST:/opt/apps/projects/$PROJECT/.env" ./env.plain
+          STAMP="$(echo "$FILES" | tr ' ' '\n' | head -1 | sed -E 's/^[a-z]+-([0-9]{8}-[0-9]{6})\..*$/\1/')"
+          {
+            echo "FILES=$FILES"
+            echo "STAMP=$STAMP"
+          } >> "$GITHUB_ENV"
+          echo "stamp $STAMP"
+
+      - name: Encrypt before it leaves the runner
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          for f in $FILES; do
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASSPHRASE \
+              -in "$f" -out "$f.enc"
+          done
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASSPHRASE \
+            -in env.plain -out "env-$STAMP.env.enc"
+          rm -f env.plain
+          ls -l ./*.enc
+
+      - name: Upload to Backblaze B2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.B2_REGION }}
+          BUCKET: ${{ secrets.B2_BUCKET }}
+          ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          for f in $FILES; do
+            aws s3 cp "$f.enc" "s3://$BUCKET/${PREFIX}$f.enc" \
+              --endpoint-url "$ENDPOINT" --only-show-errors
+            echo "uploaded ${PREFIX}$f.enc"
+          done
+          aws s3 cp "env-$STAMP.env.enc" "s3://$BUCKET/${PREFIX}env-$STAMP.env.enc" \
+            --endpoint-url "$ENDPOINT" --only-show-errors
+          echo "uploaded ${PREFIX}env-$STAMP.env.enc"
+
+      - name: Keep only the 2 newest of each kind in the bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APP_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.B2_REGION }}
+          BUCKET: ${{ secrets.B2_BUCKET }}
+          ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          prune() {
+            prefix="$1"
+            keys=$(aws s3api list-objects-v2 --bucket "$BUCKET" --endpoint-url "$ENDPOINT" \
+              --prefix "$prefix" --query 'Contents[].Key' --output json)
+            if [ "$keys" = "null" ] || [ -z "$keys" ]; then
+              echo "no objects with prefix $prefix"
+              return 0
+            fi
+            echo "$keys" | jq -r '.[]' | sort -r | tail -n +3 | while read -r old; do
+              [ -z "$old" ] && continue
+              aws s3 rm "s3://$BUCKET/$old" --endpoint-url "$ENDPOINT" --only-show-errors
+              echo "pruned $old"
+            done
+            echo "$keys" | jq -r '.[]' | sort -r | head -2 | sed 's/^/kept: /'
+          }
+          for f in $FILES; do
+            prune "${PREFIX}$(echo "$f" | sed -E 's/^([a-z]+)-.*/\1-/')"
+          done
+          prune "${PREFIX}env-"
+
+      - name: Remove plaintext from the runner
+        if: always()
+        run: rm -f $FILES env.plain backup-manifest.txt
